@@ -51,7 +51,10 @@
     
     /* Fixed safe padding so nothing is ever cut off behind the bottom nav */
     .pb-safe {
-      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12rem);
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 13rem);
+    }
+    .safe-bottom-spacer {
+      height: calc(env(safe-area-inset-bottom, 0px) + 5rem);
     }
     
     /* Active mobile nav indicator */
@@ -116,7 +119,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-[15px] md:text-lg leading-tight tracking-tight truncate">KFS Neurosurgery</h1>
-            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v9</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v10</span>
           </div>
           <p class="text-[11px] text-slate-300/90 leading-tight truncate mt-0.5">Kafr El Sheikh Univ. Hospital • Logbook</p>
         </div>
@@ -383,6 +386,7 @@
               Reset
             </button>
           </div>
+          <div class="safe-bottom-spacer md:hidden"></div>
         </form>
       </div>
     </section>
@@ -848,14 +852,40 @@
       var m = String(src).match(/^https:\/\/drive\.google\.com\/.*[?&]id=([a-zA-Z0-9_-]+)/);
       return m ? 'src="' + BLANK_IMG + '" data-drive-id="' + m[1] + '"' : 'src="' + escapeHtml(src) + '"';
     }
+    var imgQueue = [];
+    var imgActive = 0;
+    var IMG_MAX_CONCURRENT = 2;
+    function pumpImgQueue() {
+      while (imgActive < IMG_MAX_CONCURRENT && imgQueue.length) {
+        (function (job) {
+          imgActive++;
+          job().finally(function () { imgActive--; pumpImgQueue(); });
+        })(imgQueue.shift());
+      }
+    }
+    function fetchDriveImage(id) {
+      if (!imageCache[id]) {
+        imageCache[id] = new Promise(function (resolve, reject) {
+          imgQueue.push(function () {
+            return apiCall('getImage', { id: id })
+              .then(function (r) { resolve(r.dataUrl); })
+              .catch(function (err) { delete imageCache[id]; reject(err); });
+          });
+          pumpImgQueue();
+        });
+      }
+      return imageCache[id];
+    }
     function hydrateImages(root) {
+      if (!root) return;
       root.querySelectorAll('img[data-drive-id]').forEach(function (img) {
         var id = img.getAttribute('data-drive-id');
-        if (!imageCache[id]) {
-          imageCache[id] = apiCall('getImage', { id: id }).then(function (r) { return r.dataUrl; });
-          imageCache[id].catch(function () { delete imageCache[id]; });
-        }
-        imageCache[id].then(function (url) { img.src = url; }).catch(function () { img.title = 'Could not load image'; });
+        fetchDriveImage(id).then(function (url) {
+          img.src = url;
+        }).catch(function () {
+          img.style.opacity = '0.35';
+          img.title = 'Could not load image';
+        });
       });
     }
 
@@ -970,13 +1000,13 @@
             if (preList.length) {
               thumbs += '<div class="flex items-center gap-1"><span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">Pre (' + preList.length + ')</span>';
               thumbs += preList.slice(0, 2).map(function (src) {
-                return '<img ' + imgSrcAttr(src) + ' onclick="event.stopPropagation();openImageModal(this.src)" class="w-9 h-9 object-cover rounded-lg border border-sky-200 bg-slate-100" />';
+                return '<img ' + imgSrcAttr(src) + ' onclick="event.stopPropagation();openImageModal(this.src)" class="w-10 h-10 object-cover rounded-lg border border-sky-200 bg-slate-100" />';
               }).join('') + '</div>';
             }
             if (postList.length) {
               thumbs += '<div class="flex items-center gap-1"><span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-teal-100 text-teal-700">Post (' + postList.length + ')</span>';
               thumbs += postList.slice(0, 2).map(function (src) {
-                return '<img ' + imgSrcAttr(src) + ' onclick="event.stopPropagation();openImageModal(this.src)" class="w-9 h-9 object-cover rounded-lg border border-teal-200 bg-slate-100" />';
+                return '<img ' + imgSrcAttr(src) + ' onclick="event.stopPropagation();openImageModal(this.src)" class="w-10 h-10 object-cover rounded-lg border border-teal-200 bg-slate-100" />';
               }).join('') + '</div>';
             }
             return thumbs + '</div>';
