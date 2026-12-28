@@ -116,7 +116,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-[15px] md:text-lg leading-tight tracking-tight truncate">KFS Neurosurgery</h1>
-            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v8</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v9</span>
           </div>
           <p class="text-[11px] text-slate-300/90 leading-tight truncate mt-0.5">Kafr El Sheikh Univ. Hospital • Logbook</p>
         </div>
@@ -586,6 +586,8 @@
           </button>
         </div>
         <div class="space-y-2">
+          <label class="block text-xs font-semibold text-slate-700">كلمة سر القسم</label>
+          <input type="password" id="access-key-input" autocomplete="off" class="input-field font-mono text-xs" />
           <label class="block text-xs font-semibold text-slate-700">Google Apps Script Web App (/exec) URL</label>
           <input type="url" id="gsheet-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="input-field font-mono text-xs" />
           <div class="flex gap-2 pt-1">
@@ -618,7 +620,7 @@
   <script>
     var STORAGE_KEY = 'kfs_neurosurgery_logbook_v4';
     var GSHEET_URL_KEY = 'kfs_gsheet_url';
-    var DEFAULT_GSHEET_URL = 'https://script.google.com/macros/s/AKfycbzmVAHw402hCqGacA-ZSfcHBpUWoswy6YufPmhXQ3dMVlb8ssmykfW4UeJVBS2A4phW5Q/exec';
+    var ACCESS_KEY = 'kfs_access_key';
     var STAGE_DAYS = { '2 Weeks': 14, '3 Months': 90, '6 Months': 180 };
 
     var patients = [];
@@ -627,15 +629,15 @@
     var isUploading = false;
     var confirmCallback = null;
     var tempImages = { preop: [], postop: [], fu: [] };
-    var pendingUploads = {};
 
-    function dateOffset(days) { var d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split('T')[0]; }
+    function toLocalISO(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function dateOffset(days) { var d = new Date(); d.setDate(d.getDate() + days); return toLocalISO(d); }
     function addDays(dateStr, days) {
       if (!dateStr) return '';
       var d = new Date(dateStr + 'T00:00:00');
       if (isNaN(d.getTime())) return '';
       d.setDate(d.getDate() + days);
-      return d.toISOString().split('T')[0];
+      return toLocalISO(d);
     }
     function diffDaysFromToday(targetDateStr) {
       if (!targetDateStr) return 9999;
@@ -681,17 +683,33 @@
       patients = [];
     }
 
-    var PENDING_QUEUE_KEY = 'kfs_pending_sheet_queue_v1';
-    function getSheetQueue() {
-      try { return JSON.parse(localStorage.getItem(PENDING_QUEUE_KEY) || '[]'); } catch (e) { return []; }
+    var OLD_QUEUE_KEY = 'kfs_pending_sheet_queue_v1';
+    var outbox = [];
+    var flushing = null;
+    function idb(mode, fn) {
+      return new Promise(function (resolve, reject) {
+        var open = indexedDB.open('kfs_outbox', 1);
+        open.onupgradeneeded = function () { open.result.createObjectStore('kv'); };
+        open.onerror = function () { reject(open.error); };
+        open.onsuccess = function () {
+          var tx = open.result.transaction('kv', mode);
+          var req = fn(tx.objectStore('kv'));
+          tx.oncomplete = function () { open.result.close(); resolve(req.result); };
+          tx.onerror = tx.onabort = function () { open.result.close(); reject(tx.error); };
+        };
+      });
     }
-    function setSheetQueue(q) {
-      try { localStorage.setItem(PENDING_QUEUE_KEY, JSON.stringify(q.slice(-100))); } catch (e) {}
+    function saveOutbox() {
+      return idb('readwrite', function (st) { return st.put(outbox, 'q'); })
+        .catch(function () { showToast('Could not store pending changes. Keep the app open until synced.', 'error'); });
     }
-    function enqueueSheetAction(action, data) {
-      var q = getSheetQueue();
-      q.push({ id: Date.now() + '_' + Math.random().toString(36).slice(2, 7), action: action, data: data, ts: Date.now() });
-      setSheetQueue(q);
+    function loadOutbox() {
+      return idb('readonly', function (st) { return st.get('q'); }).catch(function () { return []; }).then(function (q) {
+        var old = [];
+        try { old = JSON.parse(localStorage.getItem(OLD_QUEUE_KEY) || '[]'); } catch (e) {}
+        outbox = old.concat(q || [], outbox);
+        if (old.length) return saveOutbox().then(function () { localStorage.removeItem(OLD_QUEUE_KEY); });
+      });
     }
 
     function stripImagesForFallback(list) {
@@ -778,10 +796,11 @@
       if (!container) return;
       container.innerHTML = tempImages[key].map(function (src, idx) {
         return '<div class="relative">' +
-          '<img src="' + src + '" onclick="openImageModal(this.src)" class="w-18 h-18 w-[72px] h-[72px] object-cover rounded-2xl border border-slate-200 shadow-sm cursor-pointer bg-slate-100" />' +
+          '<img ' + imgSrcAttr(src) + ' onclick="openImageModal(this.src)" class="w-18 h-18 w-[72px] h-[72px] object-cover rounded-2xl border border-slate-200 shadow-sm cursor-pointer bg-slate-100" />' +
           '<button type="button" onclick="removeTempImage(\'' + previewId + '\', \'' + key + '\', ' + idx + ')" class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold shadow-md ring-2 ring-white">×</button>' +
         '</div>';
       }).join('');
+      hydrateImages(container);
     }
     function removeTempImage(previewId, key, idx) { tempImages[key].splice(idx, 1); renderTempImages(previewId, key); }
     function clearTempImages(previewId, key) { tempImages[key] = []; var c = document.getElementById(previewId); if (c) c.innerHTML = ''; }
@@ -794,9 +813,26 @@
         '<p class="text-[11px] text-slate-500 font-medium mb-1.5">' + label + ' (' + list.length + '):</p>' +
         '<div class="flex flex-wrap gap-2">' +
           list.map(function (src) {
-            return '<img src="' + escapeHtml(src) + '" loading="lazy" onclick="openImageModal(this.src)" onerror="this.style.opacity=\'0.35\';this.title=\'Could not load preview\'" class="w-20 h-20 object-cover rounded-2xl border border-slate-200 cursor-pointer bg-slate-100" />';
+            return '<img ' + imgSrcAttr(src) + ' onclick="openImageModal(this.src)" onerror="this.style.opacity=\'0.35\';this.title=\'Could not load preview\'" class="w-20 h-20 object-cover rounded-2xl border border-slate-200 cursor-pointer bg-slate-100" />';
           }).join('') +
         '</div></div>';
+    }
+
+    var imageCache = {};
+    var BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+    function imgSrcAttr(src) {
+      var m = String(src).match(/^https:\/\/drive\.google\.com\/.*[?&]id=([a-zA-Z0-9_-]+)/);
+      return m ? 'src="' + BLANK_IMG + '" data-drive-id="' + m[1] + '"' : 'src="' + escapeHtml(src) + '"';
+    }
+    function hydrateImages(root) {
+      root.querySelectorAll('img[data-drive-id]').forEach(function (img) {
+        var id = img.getAttribute('data-drive-id');
+        if (!imageCache[id]) {
+          imageCache[id] = apiCall('getImage', { id: id }).then(function (r) { return r.dataUrl; });
+          imageCache[id].catch(function () { delete imageCache[id]; });
+        }
+        imageCache[id].then(function (url) { img.src = url; }).catch(function () { img.title = 'Could not load image'; });
+      });
     }
 
     function openImageModal(src) { if (!src) return; document.getElementById('image-modal-src').src = src; document.getElementById('image-modal').classList.remove('hidden'); }
@@ -979,6 +1015,7 @@
           '<button type="button" onclick="openFollowUpModal(\'' + escapeHtml(p.id) + '\')" class="bg-medical-600 hover:bg-medical-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition"><i class="fa-solid fa-plus mr-1"></i>Add Follow-up</button>' +
         '</div><div class="space-y-2.5">' + timelineHtml + '</div>';
       document.getElementById('case-detail-modal').classList.remove('hidden');
+      hydrateImages(document.getElementById('detail-modal-body'));
     }
     function closeCaseDetailModal() { document.getElementById('case-detail-modal').classList.add('hidden'); }
 
@@ -1020,7 +1057,6 @@
     function deleteCase(id) {
       showConfirm('Delete Case?', 'Are you sure you want to delete this case from ALL devices and Google Sheets?', function () {
         patients = patients.filter(function (p) { return p.id !== id; });
-        delete pendingUploads[id];
         saveData();
         closeCaseDetailModal();
         renderPatients();
@@ -1047,11 +1083,13 @@
       if (isUploading) return;
       var editId = document.getElementById('edit-mode-id').value.trim();
       var manualId = document.getElementById('p-id').value.trim();
-      var idVal = editId || manualId || ('KFS-' + new Date().getFullYear() + '-' + String(Math.floor(100 + Math.random() * 900)));
+      var idVal = editId || manualId || ('KFS-' + new Date().getFullYear() + '-' + Date.now().toString(36).slice(-4).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase());
 
       if (!editId && patients.some(function (p) { return p.id.toLowerCase() === idVal.toLowerCase(); })) {
         showToast('A case with this Patient ID already exists!', 'error'); return;
       }
+
+      if (!editId && /['"<>\\]/.test(idVal)) { showToast('Patient ID cannot contain quotes or < > \\', 'error'); return; }
 
       var existing = editId ? patients.find(function (p) { return p.id === editId; }) : null;
       var caseObj = {
@@ -1087,7 +1125,6 @@
       isUploading = true;
       setButtonLoading('save-case-btn', true, 'Uploading...', '<i class="fa-solid fa-floppy-disk"></i> Save Case');
 
-      pendingUploads[idVal] = { data: caseObj, timestamp: Date.now() };
       if (editId) {
         var idx = patients.findIndex(function (p) { return p.id === editId; });
         if (idx >= 0) patients[idx] = caseObj; else patients.unshift(caseObj);
@@ -1097,11 +1134,11 @@
       saveData();
 
       var action = editId ? 'updateCase' : 'addCase';
-      pushToGoogleSheet(action, prepareCaseForSheet(caseObj), function () {
+      pushToGoogleSheet(action, prepareCaseForSheet(caseObj), function (uploaded) {
         isUploading = false;
         setButtonLoading('save-case-btn', false, '', '<i class="fa-solid fa-floppy-disk"></i> Save Case');
         resetAddForm();
-        showToast(editId ? 'Case updated!' : 'Case saved & uploaded!');
+        showToast(uploaded ? 'Case uploaded!' : 'Saved on this device, waiting to upload.', uploaded ? 'success' : 'info');
         switchTab('patients');
         openCaseDetailModal(caseObj.id);
       });
@@ -1121,6 +1158,7 @@
     function openFollowUpModal(patientId, presetStage) {
       var p = patients.find(function (x) { return x.id === patientId; });
       if (!p) return;
+      document.getElementById('followup-form').reset();
       document.getElementById('fu-patient-id').value = p.id;
       document.getElementById('fu-modal-patient-label').textContent = p.name + ' (' + p.id + ')';
       document.getElementById('fu-date').value = dateOffset(0);
@@ -1132,13 +1170,17 @@
     }
     function closeFollowUpModal() { document.getElementById('followup-modal').classList.add('hidden'); }
 
-    function saveFollowUp(e) {
+    function saveFollowUp(e, confirmed) {
       e.preventDefault();
       if (isUploading) return;
       var pid = document.getElementById('fu-patient-id').value;
       var p = patients.find(function (x) { return x.id === pid; });
       if (!p) return;
       var stage = document.getElementById('fu-stage').value;
+      if (!confirmed && (p.followUps || []).some(function (f) { return f.stage === stage; })) {
+        showConfirm('Replace follow-up?', 'A ' + stage + ' follow-up already exists. Replace it?', function () { saveFollowUp(e, true); });
+        return;
+      }
       var fuRecord = {
         id: 'FU-' + Date.now(), stage: stage,
         date: document.getElementById('fu-date').value,
@@ -1150,16 +1192,15 @@
       };
       p.followUps = (p.followUps || []).filter(function (f) { return f.stage !== stage; });
       p.followUps.push(fuRecord);
-      pendingUploads[pid] = { data: p, timestamp: Date.now() };
       saveData();
 
       isUploading = true;
       setButtonLoading('save-fu-btn', true, 'Uploading...', 'Save Follow-up');
-      pushToGoogleSheet('addFollowUp', prepareFollowUpForSheet(pid, fuRecord), function () {
+      pushToGoogleSheet('addFollowUp', prepareFollowUpForSheet(pid, fuRecord), function (uploaded) {
         isUploading = false;
         setButtonLoading('save-fu-btn', false, '', 'Save Follow-up');
         closeFollowUpModal();
-        showToast(stage + ' follow-up saved!');
+        showToast(stage + (uploaded ? ' follow-up uploaded!' : ' follow-up saved, waiting to upload.'), uploaded ? 'success' : 'info');
         renderPatients();
         if (!document.getElementById('case-detail-modal').classList.contains('hidden')) openCaseDetailModal(pid);
         if (!document.getElementById('view-due').classList.contains('hidden')) renderDueFollowUps();
@@ -1192,7 +1233,7 @@
       container.innerHTML = html || '<div class="bg-white rounded-3xl p-10 text-center border border-slate-200 text-slate-500 text-sm">No cases yet.</div>';
     }
 
-    function escapeCSV(val) { return (val === null || val === undefined) ? '' : '"' + String(val).replace(/"/g, '""') + '"'; }
+    function escapeCSV(val) { if (val === null || val === undefined) return ''; var t = String(val); if (/^[=@]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }
     function exportToCSV() {
       var cat = document.getElementById('export-category').value || 'All';
       var mon = document.getElementById('export-month').value || '';
@@ -1215,12 +1256,14 @@
     }
 
     function confirmClearAll() {
-      showConfirm('Clear Local Cache?', 'This clears local browser cache. Syncing will restore cases from Google Sheets.', function () {
-        patients = []; pendingUploads = {}; saveData(); renderPatients(); showToast('Local cache cleared.', 'info'); switchTab('patients');
+      showConfirm('Clear Local Cache?', 'This clears cases cached on this device. Changes waiting to upload are kept.', function () {
+        patients = []; imageCache = {}; saveData(); renderPatients(); showToast('Local cache cleared.', 'info'); switchTab('patients');
       });
     }
 
-    function getGSheetUrl() { return (localStorage.getItem(GSHEET_URL_KEY) || DEFAULT_GSHEET_URL || '').trim(); }
+    function getGSheetUrl() { return (localStorage.getItem(GSHEET_URL_KEY) || '').trim(); }
+    function getAccessKey() { return (localStorage.getItem(ACCESS_KEY) || '').trim(); }
+    function isConfigured() { return !!(getGSheetUrl() && getAccessKey()); }
     function setSyncStatus(state, subText) {
       syncState = state;
       var map = {
@@ -1236,14 +1279,25 @@
       document.getElementById('modal-sync-status').textContent = cfg.text;
       document.getElementById('modal-sync-sub').textContent = subText || cfg.sub;
     }
-    function openSyncModal() { document.getElementById('gsheet-url-input').value = getGSheetUrl(); setSyncStatus(getGSheetUrl() ? syncState : 'local'); document.getElementById('sync-modal').classList.remove('hidden'); }
+    function openSyncModal() { document.getElementById('gsheet-url-input').value = getGSheetUrl(); document.getElementById('access-key-input').value = getAccessKey(); setSyncStatus(isConfigured() ? syncState : 'local'); document.getElementById('sync-modal').classList.remove('hidden'); }
     function closeSyncModal() { document.getElementById('sync-modal').classList.add('hidden'); }
     function saveGSheetUrl() {
       var url = document.getElementById('gsheet-url-input').value.trim();
-      if (!url) { showToast('Please paste a valid Google Apps Script URL.', 'error'); return; }
-      localStorage.setItem(GSHEET_URL_KEY, url); showToast('URL saved. Syncing...', 'info'); syncFromGoogleSheet(true);
+      var key = document.getElementById('access-key-input').value.trim();
+      if (url.indexOf('https://script.google.com/') !== 0 || !key) { showToast('Enter a valid URL and the department password.', 'error'); return; }
+      localStorage.setItem(GSHEET_URL_KEY, url); localStorage.setItem(ACCESS_KEY, key);
+      showToast('Saved. Syncing...', 'info'); syncFromGoogleSheet(true);
     }
-    function clearGSheetUrl() { localStorage.removeItem(GSHEET_URL_KEY); document.getElementById('gsheet-url-input').value = ''; setSyncStatus('local'); showToast('Disconnected.', 'info'); }
+    function clearGSheetUrl() {
+      var msg = outbox.length ? outbox.length + ' change(s) not uploaded yet will be LOST. Continue?' : 'Remove the key and all cases from this device?';
+      showConfirm('Disconnect?', msg, function () {
+        localStorage.removeItem(GSHEET_URL_KEY); localStorage.removeItem(ACCESS_KEY);
+        ['kfs_neurosurgery_logbook_v3', 'kfs_neurosurgery_logbook_v2'].forEach(function (k) { localStorage.removeItem(k); });
+        outbox = []; saveOutbox(); patients = []; imageCache = {}; saveData(); renderPatients();
+        document.getElementById('gsheet-url-input').value = ''; document.getElementById('access-key-input').value = '';
+        setSyncStatus('local'); showToast('Disconnected.', 'info');
+      });
+    }
 
     function prepareCaseForSheet(c) {
       return {
@@ -1269,138 +1323,117 @@
       };
     }
 
-    function sendSingleSheetPayload(url, action, data) {
-      return fetch(url, {
+    function apiCall(action, data) {
+      if (!isConfigured()) return Promise.reject(new Error('Not connected'));
+      return fetch(getGSheetUrl(), {
         method: 'POST',
-        mode: 'no-cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: action, data: data })
+        body: JSON.stringify({ key: getAccessKey(), action: action, data: data })
+      }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(function (r) {
+        if (r.status !== 'ok') { var e = new Error(r.message || r.status); e.status = r.status; throw e; }
+        return r;
       });
     }
 
+    // Uploads pending changes in order. An item is removed only after the server confirms it.
     function flushSheetQueue() {
-      var url = getGSheetUrl();
-      if (!url) return;
-      var q = getSheetQueue();
-      if (!q.length) return;
-      var item = q[0];
-      sendSingleSheetPayload(url, item.action, item.data)
-        .then(function () {
-          var next = getSheetQueue().filter(function (x) { return x.id !== item.id; });
-          setSheetQueue(next);
-          if (next.length) setTimeout(flushSheetQueue, 800);
-        })
-        .catch(function () {});
+      if (flushing) return flushing;
+      if (!outbox.length || !isConfigured()) return Promise.resolve();
+      var item = outbox[0];
+      setSyncStatus('syncing');
+      flushing = apiCall(item.action, item.data).then(function () {
+        outbox = outbox.filter(function (x) { return x !== item; });
+        return saveOutbox().then(function () { flushing = null; return flushSheetQueue(); });
+      }, function (err) {
+        flushing = null;
+        setSyncStatus('error', err.message);
+        if (err.status === 'rejected') {
+          showConfirm('Upload rejected', err.message + '. Discard this change? (Cancel keeps it pending.)', function () {
+            outbox = outbox.filter(function (x) { return x !== item; });
+            saveOutbox().then(function () { syncFromGoogleSheet(false); });
+          });
+        }
+        throw err;
+      });
+      return flushing;
     }
 
     function pushToGoogleSheet(action, data, onDone) {
-      var url = getGSheetUrl();
-      if (!url) {
-        enqueueSheetAction(action, data);
-        if (onDone) onDone();
-        return;
-      }
-      setSyncStatus('syncing');
-      sendSingleSheetPayload(url, action, data)
-      .then(function () {
-        setSyncStatus('synced', 'Last push: ' + new Date().toLocaleTimeString());
-        if (onDone) onDone();
-        setTimeout(function () { flushSheetQueue(); syncFromGoogleSheet(false); }, 4000);
-      })
-      .catch(function (err) {
-        console.error(err);
-        enqueueSheetAction(action, data);
-        setSyncStatus('error', 'Queued offline — will retry automatically.');
-        showToast('Saved locally & queued for cloud retry.', 'info');
-        if (onDone) onDone();
+      var item = { id: Date.now() + '_' + Math.random().toString(36).slice(2, 7), action: action, data: data };
+      outbox.push(item);
+      saveOutbox().then(flushSheetQueue).catch(function () {}).then(function () {
+        var uploaded = outbox.indexOf(item) === -1;
+        if (uploaded) setSyncStatus('synced');
+        if (onDone) onDone(uploaded);
+        if (uploaded) syncFromGoogleSheet(false);
       });
     }
 
+    function caseFromRow(rp) {
+      return {
+        id: String(rp.Patient_ID), name: String(rp.Name || ''), age: Number(rp.Age || 0), sex: rp.Sex || 'Male',
+        phone1: String(rp.Phone_1 || ''), phone2: String(rp.Phone_2 || ''), category: rp.Category || 'Trauma',
+        diagnosis: String(rp.Diagnosis || ''), preopStatus: String(rp.Preop_Status || ''),
+        preopImages: parseImageList(rp.Preop_Images || rp.Preop_Image),
+        surgeryDate: rp.Surgery_Date ? String(rp.Surgery_Date).split('T')[0] : '',
+        procedure: String(rp.Procedure || ''), surgeon: String(rp.Surgeon || ''), recordedBy: String(rp.Recorded_By || ''),
+        postopStatus: rp.Direct_Postop_Status || 'Improved', postopWound: rp.Direct_Postop_Wound || 'Dry / Clean',
+        postopExam: String(rp.Direct_Postop_Exam || ''), preopAntibiotics: String(rp.Preop_Antibiotics || ''),
+        postopPainDrugs: String(rp.Immediate_Postop_Pain_Drugs || ''), outwardDrugs: String(rp.Outward_Drugs || ''),
+        postopMeds: String(rp.Postop_Medications || ''),
+        postopImages: parseImageList(rp.Direct_Postop_Images || rp.Direct_Postop_Image),
+        followUps: []
+      };
+    }
+    function fuFromRow(rf) {
+      return {
+        id: rf.FU_ID, stage: rf.Stage || '2 Weeks', date: rf.FU_Date ? String(rf.FU_Date).split('T')[0] : '',
+        wound: rf.Wound_Status || '', clinicalStatus: rf.Clinical_Status || '', notes: String(rf.Clinical_Notes || ''),
+        recordedBy: String(rf.Recorded_By || ''), images: parseImageList(rf.Images || rf.Image_Upload)
+      };
+    }
+    function addFollowUpTo(p, f) {
+      p.followUps = p.followUps.filter(function (x) { return x.stage !== f.stage; });
+      p.followUps.push(f);
+    }
+    // Server data plus changes still waiting to upload, so nothing disappears from the screen.
+    function mergeRemote(payload) {
+      var map = {};
+      (payload.patients || []).forEach(function (rp) { if (rp.Patient_ID) map[rp.Patient_ID] = caseFromRow(rp); });
+      (payload.followUps || []).forEach(function (rf) { if (map[rf.Patient_ID]) addFollowUpTo(map[rf.Patient_ID], fuFromRow(rf)); });
+      outbox.forEach(function (item) {
+        var d = item.data, id = d.Patient_ID;
+        if (item.action === 'deleteCase') delete map[id];
+        else if (item.action === 'addFollowUp') { if (map[id]) addFollowUpTo(map[id], fuFromRow(d)); }
+        else { var c = caseFromRow(d); c.followUps = map[id] ? map[id].followUps : []; map[id] = c; }
+      });
+      return map;
+    }
+
     function syncFromGoogleSheet(showFeedback) {
-      var url = getGSheetUrl();
-      if (!url) { if (showFeedback) showToast('No URL configured.', 'error'); setSyncStatus('local'); return; }
-      setSyncStatus('syncing');
-      var sep = url.indexOf('?') !== -1 ? '&' : '?';
-      fetch(url + sep + 'action=getAll&_t=' + Date.now())
-        .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
-        .then(function (payload) {
-          var remotePatients = Array.isArray(payload.patients) ? payload.patients : [];
-          var remoteFollowUps = Array.isArray(payload.followUps) ? payload.followUps : [];
-
-          var newMap = {};
-          remotePatients.forEach(function (rp) {
-            var id = rp.Patient_ID || rp.id; if (!id) return;
-            newMap[id] = {
-              id: id,
-              name: rp.Name || '',
-              age: Number(rp.Age !== undefined && rp.Age !== '' ? rp.Age : 0),
-              sex: rp.Sex || 'Male',
-              phone1: String(rp.Phone_1 || ''),
-              phone2: String(rp.Phone_2 || ''),
-              category: rp.Category || 'Trauma',
-              diagnosis: rp.Diagnosis || '',
-              preopStatus: rp.Preop_Status || '',
-              preopImages: parseImageList(rp.Preop_Image),
-              surgeryDate: rp.Surgery_Date ? String(rp.Surgery_Date).split('T')[0] : '',
-              procedure: rp.Procedure || '',
-              surgeon: rp.Surgeon || '',
-              recordedBy: rp.Recorded_By || '',
-              postopStatus: rp.Direct_Postop_Status || 'Improved',
-              postopWound: rp.Direct_Postop_Wound || 'Dry / Clean',
-              postopExam: rp.Direct_Postop_Exam || '',
-              preopAntibiotics: rp.Preop_Antibiotics || '',
-              postopPainDrugs: rp.Immediate_Postop_Pain_Drugs || '',
-              outwardDrugs: rp.Outward_Drugs || '',
-              postopMeds: rp.Postop_Medications || '',
-              postopImages: parseImageList(rp.Direct_Postop_Image),
-              followUps: []
-            };
-          });
-
-          remoteFollowUps.forEach(function (rf) {
-            var pid = rf.Patient_ID || rf.patientId;
-            var fid = rf.FU_ID || rf.id;
-            if (!pid || !fid || !newMap[pid]) return;
-            newMap[pid].followUps.push({
-              id: fid,
-              stage: rf.Stage || '2 Weeks',
-              date: rf.FU_Date ? String(rf.FU_Date).split('T')[0] : '',
-              wound: rf.Wound_Status || 'Clean/Healed',
-              clinicalStatus: rf.Clinical_Status || 'Improved',
-              notes: rf.Clinical_Notes || '',
-              recordedBy: rf.Recorded_By || '',
-              images: parseImageList(rf.Image_Upload)
-            });
-          });
-
-          var now = Date.now();
-          Object.keys(pendingUploads).forEach(function (pid) {
-            var pending = pendingUploads[pid];
-            if (!newMap[pid] && now - pending.timestamp < 60000) {
-              newMap[pid] = pending.data;
-            } else if (newMap[pid]) {
-              if ((!newMap[pid].followUps || !newMap[pid].followUps.length) && pending.data && pending.data.followUps && pending.data.followUps.length) {
-                newMap[pid].followUps = pending.data.followUps;
-              }
-              delete pendingUploads[pid];
-            }
-          });
-
-          patients = Object.keys(newMap).map(function (k) { return newMap[k]; }).reverse();
-          saveData();
-          renderPatients();
-          if (!document.getElementById('view-due').classList.contains('hidden')) renderDueFollowUps();
-          if (!document.getElementById('case-detail-modal').classList.contains('hidden') && currentPatientId) {
-            if (newMap[currentPatientId]) openCaseDetailModal(currentPatientId);
-            else closeCaseDetailModal();
-          }
-          setSyncStatus('synced', 'Last synced: ' + new Date().toLocaleTimeString());
-          if (showFeedback) showToast('Synced with Google Sheets & Drive!');
-        })
-        .catch(function (err) {
-          console.error(err); setSyncStatus('error');
-          if (showFeedback) showToast('Sync failed. Check URL & deployment.', 'error');
-        });
+      if (!isConfigured()) { if (showFeedback) showToast('Not connected.', 'error'); setSyncStatus('local'); return; }
+      flushSheetQueue().catch(function () {}).then(function () {
+        setSyncStatus('syncing');
+        return apiCall('getAll', {});
+      }).then(function (payload) {
+        var map = mergeRemote(payload);
+        patients = Object.keys(map).map(function (k) { return map[k]; }).reverse();
+        saveData();
+        renderPatients();
+        if (!document.getElementById('view-due').classList.contains('hidden')) renderDueFollowUps();
+        if (!document.getElementById('case-detail-modal').classList.contains('hidden') && currentPatientId) {
+          if (map[currentPatientId]) openCaseDetailModal(currentPatientId);
+          else closeCaseDetailModal();
+        }
+        setSyncStatus(outbox.length ? 'error' : 'synced', outbox.length ? outbox.length + ' change(s) waiting to upload.' : 'Last synced: ' + new Date().toLocaleTimeString());
+        if (showFeedback) showToast(outbox.length ? 'Some changes are still pending.' : 'Synced!', outbox.length ? 'info' : 'success');
+      }).catch(function (err) {
+        console.error(err); setSyncStatus('error', err.message);
+        if (showFeedback) showToast('Sync failed: ' + err.message, 'error');
+      });
     }
 
     window.addEventListener('DOMContentLoaded', function () {
@@ -1409,25 +1442,22 @@
       document.getElementById('p-surgery-date').value = dateOffset(0);
       renderPatients();
       updateStats();
-      if (getGSheetUrl()) {
-        setSyncStatus('synced', 'Connected');
-        syncFromGoogleSheet(false);
-      } else {
-        setSyncStatus('local');
-      }
+      setSyncStatus('local');
+      loadOutbox().then(function () { if (isConfigured()) syncFromGoogleSheet(false); });
+      window.addEventListener('online', function () { syncFromGoogleSheet(false); });
 
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch(function (err) { console.log('SW register failed:', err); });
       }
 
       setInterval(function () {
-        if (!document.hidden && !isUploading && getGSheetUrl() && syncState !== 'syncing') {
+        if (!document.hidden && !isUploading && isConfigured() && syncState !== 'syncing') {
           syncFromGoogleSheet(false);
         }
       }, 30000);
 
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && !isUploading && getGSheetUrl() && syncState !== 'syncing') {
+        if (!document.hidden && !isUploading && isConfigured() && syncState !== 'syncing') {
           syncFromGoogleSheet(false);
         }
       });
