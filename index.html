@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KFS Neurosurgery Logbook</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Cairo (for crisp Arabic & English rendering) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Cairo', 'sans-serif']
+          },
+          colors: {
+            navy: {
+              800: '#1e293b',
+              900: '#0f172a'
+            },
+            medical: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    .pb-safe {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5rem);
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 md:left-auto md:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="bg-navy-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('patients')">
+        <div class="w-10 h-10 rounded-xl bg-medical-600 flex items-center justify-center shadow-inner shrink-0">
+          <i class="fa-solid fa-brain text-xl text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base md:text-lg leading-tight tracking-tight truncate">KFS Neurosurgery Logbook</h1>
+          <p class="text-[11px] text-slate-300 leading-tight truncate">Kafr El Sheikh University Hospital</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden md:flex items-center gap-1 bg-navy-800 p-1 rounded-xl">
+        <button type="button" onclick="switchTab('patients')" id="desk-nav-patients" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 bg-medical-600 text-white">
+          <i class="fa-solid fa-users"></i> Cases
+        </button>
+        <button type="button" onclick="switchTab('add')" id="desk-nav-add" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-700">
+          <i class="fa-solid fa-plus-circle"></i> Add Case
+        </button>
+        <button type="button" onclick="switchTab('due')" id="desk-nav-due" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-700 relative">
+          <i class="fa-solid fa-calendar-check"></i> Due Follow-ups
+          <span id="desk-due-badge" class="hidden absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+        <button type="button" onclick="switchTab('export')" id="desk-nav-export" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-700">
+          <i class="fa-solid fa-file-excel"></i> Export
+        </button>
+      </nav>
+
+      <!-- Cloud Sync Status Button -->
+      <button type="button" onclick="openSyncModal()" id="sync-status-btn" class="flex items-center gap-2 bg-navy-800 hover:bg-slate-700 border border-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-semibold transition shrink-0">
+        <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+        <span id="sync-label" class="hidden sm:inline">Local Only</span>
+        <i class="fa-solid fa-cloud text-sky-400"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 pb-safe md:pb-10">
+
+    <!-- ========================================== -->
+    <!-- VIEW 1: CASES DASHBOARD & SEARCH           -->
+    <!-- ========================================== -->
+    <section id="view-patients" class="animate-fade space-y-4">
+      <!-- Summary Cards -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+          <p class="text-xs text-slate-500 font-medium">Total Cases</p>
+          <p id="stat-total" class="text-2xl font-bold text-navy-900 mt-0.5">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 cursor-pointer hover:border-rose-200 transition" onclick="switchTab('due')">
+          <p class="text-xs text-slate-500 font-medium">Due Soon / Late</p>
+          <p id="stat-due" class="text-2xl font-bold text-rose-600 mt-0.5">0</p>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+          <p class="text-xs text-slate-500 font-medium">Completed FU</p>
+          <p id="stat-fu" class="text-2xl font-bold text-emerald-600 mt-0.5">0</p>
+        </div>
+      </div>
+
+      <!-- Search + Category Dropdown -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+          <input type="text" id="search-input" dir="auto" oninput="renderPatients()"
+            placeholder="Search by Name (عربي/EN), ID, Diagnosis, Surgeon, or Resident..."
+            class="w-full pl-11 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-medical-500 transition" />
+        </div>
+        <select id="category-filter" onchange="renderPatients()"
+          class="sm:w-48 px-3.5 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-medical-500">
+          <option value="All">All Categories</option>
+          <option value="Trauma">Trauma</option>
+          <option value="Tumor">Tumor</option>
+          <option value="Spine">Spine</option>
+          <option value="Hydrocephalus">Hydrocephalus</option>
+          <option value="Vascular">Vascular</option>
+          <option value="Congenital">Congenital</option>
+          <option value="Infection">Infection</option>
+          <option value="Peripheral Nerve">Peripheral Nerve</option>
+        </select>
+      </div>
+
+      <!-- Cases List -->
+      <div id="patients-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 2: ADD NEW CASE                       -->
+    <!-- ========================================== -->
+    <section id="view-add" class="hidden animate-fade">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold">Register New Surgical Case</h2>
+            <p class="text-xs text-slate-300">Pre-op &amp; Direct Post-op Entry • Arabic &amp; English Supported</p>
+          </div>
+          <i class="fa-solid fa-notes-medical text-2xl text-sky-400"></i>
+        </div>
+
+        <form id="add-case-form" onsubmit="saveCase(event)" class="p-5 space-y-6">
+          <!-- Section 1: Basic & Pre-op -->
+          <div class="space-y-4">
+            <div class="flex items-center gap-2 pb-2 border-b border-slate-100">
+              <span class="w-7 h-7 rounded-lg bg-medical-100 text-medical-700 flex items-center justify-center text-xs font-bold">1</span>
+              <h3 class="font-bold text-navy-900 text-sm uppercase tracking-wider">Basic &amp; Pre-op Information</h3>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Patient ID (Optional - auto if blank)</label>
+                <input type="text" id="p-id" placeholder="e.g., KFS-2026-104"
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Patient Name (عربي / EN) *</label>
+                <input type="text" id="p-name" dir="auto" required placeholder="e.g., أحمد محمد علي / Ahmed Ali"
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Age *</label>
+                  <input type="number" id="p-age" required min="0" max="120" placeholder="Years"
+                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Sex *</label>
+                  <select id="p-sex" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none">
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Phone 1 *</label>
+                  <input type="tel" id="p-phone1" required placeholder="010..."
+                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Phone 2 (Relative)</label>
+                  <input type="tel" id="p-phone2" placeholder="Optional"
+                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
+                <select id="p-category" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none">
+                  <option value="Trauma">Trauma</option>
+                  <option value="Tumor">Tumor</option>
+                  <option value="Spine">Spine</option>
+                  <option value="Hydrocephalus">Hydrocephalus</option>
+                  <option value="Vascular">Vascular</option>
+                  <option value="Congenital">Congenital</option>
+                  <option value="Infection">Infection</option>
+                  <option value="Peripheral Nerve">Peripheral Nerve</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Exact Diagnosis *</label>
+                <input type="text" id="p-diagnosis" dir="auto" required placeholder="e.g., L4-L5 Disc Prolapse / Rt EDH"
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Pre-op Clinical Status (GCS / Motor Power / Score)</label>
+              <textarea id="p-preop-status" dir="auto" rows="2" placeholder="e.g., GCS 15/15, Rt LL power G3/5, intact sphincters..."
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Pre-op Image (CT / MRI Photo)</label>
+              <div class="flex items-center gap-3">
+                <label class="cursor-pointer flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 transition">
+                  <i class="fa-solid fa-camera text-medical-600"></i> Upload / Camera
+                  <input type="file" accept="image/*" class="hidden" onchange="previewImage(this, 'preop-preview', 'preop-data')" />
+                </label>
+                <div id="preop-preview" class="hidden relative">
+                  <img src="" alt="Pre-op Preview" class="w-16 h-16 object-cover rounded-xl border border-slate-200 shadow-sm cursor-pointer" onclick="openImageModal(this.src)" />
+                  <button type="button" onclick="clearImage('preop-preview', 'preop-data')" class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow">×</button>
+                </div>
+                <input type="hidden" id="preop-data" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 2: Operative & Direct Post-op -->
+          <div class="space-y-4 pt-2">
+            <div class="flex items-center gap-2 pb-2 border-b border-slate-100">
+              <span class="w-7 h-7 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center text-xs font-bold">2</span>
+              <h3 class="font-bold text-navy-900 text-sm uppercase tracking-wider">Operative &amp; Direct Post-op</h3>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Surgery Date *</label>
+                <input type="date" id="p-surgery-date" required
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Surgeon *</label>
+                <input type="text" id="p-surgeon" dir="auto" required placeholder="e.g., Prof. X / Dr. Y"
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+              </div>
+              <div class="md:col-span-2">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Procedure *</label>
+                <input type="text" id="p-procedure" dir="auto" required placeholder="e.g., L4-L5 TLIF / Right Craniotomy & Evacuation"
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Recorded By (Direct Text, عربي / EN) *</label>
+                <input type="text" id="p-resident" dir="auto" required placeholder="Write resident name..."
+                  class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Direct Post-op Status</label>
+                  <select id="p-postop-status" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none">
+                    <option value="Improved">Improved</option>
+                    <option value="Same">Same</option>
+                    <option value="Worsened">Worsened</option>
+                    <option value="New Deficit">New Deficit</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Wound / Drain</label>
+                  <select id="p-postop-wound" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none">
+                    <option value="Dry / Clean">Dry / Clean</option>
+                    <option value="Hematoma">Hematoma</option>
+                    <option value="CSF Leak">CSF Leak</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Direct Post-op Examination -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Direct Post-op Examination (عربي / EN)</label>
+              <textarea id="p-postop-exam" dir="auto" rows="2"
+                placeholder="e.g., GCS 15/15, pupils equal &amp; reactive, intact motor power 5/5, no new deficit / الفحص العصبي..."
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none"></textarea>
+            </div>
+
+            <!-- Post-op Medications -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Post-op Medications (عربي / EN)</label>
+              <textarea id="p-postop-meds" dir="auto" rows="2"
+                placeholder="e.g., Cefotaxime 1g IV/12h, Phenytoin 100mg/8h, Dexamethasone 4mg/8h, Paracetamol / الأدوية والجرعات..."
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Direct Post-op Image / Wound Photo</label>
+              <div class="flex items-center gap-3">
+                <label class="cursor-pointer flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 transition">
+                  <i class="fa-solid fa-camera text-teal-600"></i> Upload / Camera
+                  <input type="file" accept="image/*" class="hidden" onchange="previewImage(this, 'postop-preview', 'postop-data')" />
+                </label>
+                <div id="postop-preview" class="hidden relative">
+                  <img src="" alt="Post-op Preview" class="w-16 h-16 object-cover rounded-xl border border-slate-200 shadow-sm cursor-pointer" onclick="openImageModal(this.src)" />
+                  <button type="button" onclick="clearImage('postop-preview', 'postop-data')" class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow">×</button>
+                </div>
+                <input type="hidden" id="postop-data" />
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 flex items-center gap-3">
+            <button type="submit" class="flex-1 bg-medical-600 hover:bg-medical-700 text-white font-bold py-3.5 px-6 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-floppy-disk"></i> Save Case to Logbook
+            </button>
+            <button type="button" onclick="resetAddForm()" class="px-5 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition">
+              Reset
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 3: DUE FOLLOW-UPS                     -->
+    <!-- ========================================== -->
+    <section id="view-due" class="hidden animate-fade space-y-5">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-navy-900">Due Follow-ups Tracker</h2>
+          <p class="text-xs text-slate-500">Auto-calculated: +14d (2 Weeks), +90d (3 Months), +180d (6 Months)</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs font-semibold">
+          <span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700">Overdue</span>
+          <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Due This Week</span>
+          <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">Completed</span>
+        </div>
+      </div>
+
+      <div id="due-list-container" class="space-y-6"></div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- VIEW 4: EXPORT & BACKUP                    -->
+    <!-- ========================================== -->
+    <section id="view-export" class="hidden animate-fade space-y-4">
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-5">
+        <div class="flex items-start gap-4">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-file-excel text-2xl"></i>
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-navy-900">Export Logbook to Excel (CSV)</h2>
+            <p class="text-sm text-slate-600 mt-1">
+              Download all registered cases and their 2 Weeks, 3 Months, and 6 Months follow-up records with <strong>UTF-8 BOM</strong> encoding so Arabic names and notes open properly in Microsoft Excel.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <button type="button" onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-5 rounded-xl shadow-sm flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-download"></i> Download Excel / CSV
+          </button>
+          <button type="button" onclick="confirmClearAll()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold py-3.5 px-5 rounded-xl flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-trash-can"></i> Clear All Local Data
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-30 flex items-center justify-around px-2 py-2 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+    <button type="button" onclick="switchTab('patients')" id="mob-nav-patients" class="mob-nav-btn flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-medical-600">
+      <i class="fa-solid fa-users text-lg"></i>
+      <span class="text-[10px] font-semibold">Cases</span>
+    </button>
+    <button type="button" onclick="switchTab('add')" id="mob-nav-add" class="mob-nav-btn flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-slate-400">
+      <i class="fa-solid fa-circle-plus text-lg"></i>
+      <span class="text-[10px] font-semibold">Add Case</span>
+    </button>
+    <button type="button" onclick="switchTab('due')" id="mob-nav-due" class="mob-nav-btn flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-slate-400 relative">
+      <i class="fa-solid fa-calendar-check text-lg"></i>
+      <span class="text-[10px] font-semibold">Due</span>
+      <span id="mob-due-badge" class="hidden absolute top-0 right-2 bg-rose-500 text-white text-[9px] font-bold px-1.5 rounded-full">0</span>
+    </button>
+    <button type="button" onclick="switchTab('export')" id="mob-nav-export" class="mob-nav-btn flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-slate-400">
+      <i class="fa-solid fa-file-excel text-lg"></i>
+      <span class="text-[10px] font-semibold">Export</span>
+    </button>
+  </nav>
+
+  <!-- ========================================== -->
+  <!-- MODAL: CASE DETAILS                        -->
+  <!-- ========================================== -->
+  <div id="case-detail-modal" class="hidden fixed inset-0 bg-navy-900/60 backdrop-blur-sm z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-50 w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-fade">
+      <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">Case Details &amp; Timeline</h3>
+          <p id="detail-modal-subtitle" class="text-xs text-slate-300 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeCaseDetailModal()" class="text-slate-300 hover:text-white text-2xl w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-800">×</button>
+      </div>
+      <div id="detail-modal-body" class="p-4 sm:p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: ADD FOLLOW-UP                       -->
+  <!-- ========================================== -->
+  <div id="followup-modal" class="hidden fixed inset-0 bg-navy-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-fade">
+      <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">Add Follow-up Visit</h3>
+          <p id="fu-modal-patient-label" dir="auto" class="text-xs text-slate-300 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeFollowUpModal()" class="text-slate-300 hover:text-white text-2xl w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-800">×</button>
+      </div>
+
+      <form id="followup-form" onsubmit="saveFollowUp(event)" class="p-5 overflow-y-auto space-y-4">
+        <input type="hidden" id="fu-patient-id" />
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Stage *</label>
+          <select id="fu-stage" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none">
+            <option value="2 Weeks">2 Weeks</option>
+            <option value="3 Months">3 Months</option>
+            <option value="6 Months">6 Months</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Follow-up Date *</label>
+            <input type="date" id="fu-date" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Recorded By *</label>
+            <input type="text" id="fu-resident" dir="auto" required placeholder="Write resident name..."
+              class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Wound Status *</label>
+            <select id="fu-wound" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none">
+              <option value="Clean/Healed">Clean/Healed</option>
+              <option value="Dehiscence">Dehiscence</option>
+              <option value="Superficial Infection">Superficial Infection</option>
+              <option value="Deep Infection">Deep Infection</option>
+              <option value="CSF Leak">CSF Leak</option>
+              <option value="Keloid/Sinus">Keloid/Sinus</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Clinical Status *</label>
+            <select id="fu-clinical-status" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none">
+              <option value="Improved">Improved</option>
+              <option value="Stable / Same">Stable / Same</option>
+              <option value="Worsened">Worsened</option>
+              <option value="Readmitted / Re-op">Readmitted / Re-op</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Notes (عربي / EN) *</label>
+          <textarea id="fu-notes" dir="auto" required rows="3" placeholder="e.g., Sutures removed, pain improved / تم فك الغرز والحالة مستقرة..."
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Wound / Imaging Photo (Optional)</label>
+          <div class="flex items-center gap-3">
+            <label class="cursor-pointer flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 transition">
+              <i class="fa-solid fa-camera text-medical-600"></i> Upload / Camera
+              <input type="file" accept="image/*" class="hidden" onchange="previewImage(this, 'fu-preview', 'fu-image-data')" />
+            </label>
+            <div id="fu-preview" class="hidden relative">
+              <img src="" alt="Follow-up Preview" class="w-16 h-16 object-cover rounded-xl border border-slate-200 shadow-sm cursor-pointer" onclick="openImageModal(this.src)" />
+              <button type="button" onclick="clearImage('fu-preview', 'fu-image-data')" class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow">×</button>
+            </div>
+            <input type="hidden" id="fu-image-data" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full bg-medical-600 hover:bg-medical-700 text-white font-bold py-3.5 rounded-xl shadow-md transition">
+          Save Follow-up
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: GOOGLE SHEETS CLOUD SYNC            -->
+  <!-- ========================================== -->
+  <div id="sync-modal" class="hidden fixed inset-0 bg-navy-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-fade">
+      <div class="bg-navy-900 text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-cloud-arrow-up text-sky-400 text-lg"></i>
+          <div>
+            <h3 class="font-bold text-base">Google Sheets Cloud Sync</h3>
+            <p class="text-[11px] text-slate-300">Two-way sync across all residents</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeSyncModal()" class="text-slate-300 hover:text-white text-2xl w-8 h-8 flex items-center justify-center rounded-lg hover:bg-slate-800">×</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 gap-2">
+          <div class="flex items-center gap-2.5">
+            <span id="modal-sync-dot" class="w-3 h-3 rounded-full bg-slate-400"></span>
+            <div>
+              <p class="text-xs font-bold text-navy-900" id="modal-sync-status">Local Only</p>
+              <p class="text-[11px] text-slate-500" id="modal-sync-sub">Paste your Web App URL to sync live.</p>
+            </div>
+          </div>
+          <button type="button" onclick="syncFromGoogleSheet(true)" class="bg-medical-600 hover:bg-medical-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow-sm flex items-center gap-1.5 transition shrink-0">
+            <i class="fa-solid fa-rotate"></i> Sync Now
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-slate-700">Google Apps Script Web App (/exec) URL</label>
+          <input type="url" id="gsheet-url-input" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:bg-white focus:ring-2 focus:ring-medical-500 outline-none" />
+          <div class="flex gap-2">
+            <button type="button" onclick="saveGSheetUrl()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-xl transition">
+              Save &amp; Sync
+            </button>
+            <button type="button" onclick="clearGSheetUrl()" class="px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2.5 rounded-xl transition">
+              Disconnect
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-[11px] text-slate-700 space-y-1">
+          <p class="font-bold text-sky-900">Notes:</p>
+          <p>• New cases and follow-ups save immediately to localStorage and push in the background via POST.</p>
+          <p>• Full images stay in localStorage; if an image exceeds Google Sheets' 50,000-character cell limit, a placeholder note is sent instead.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: IMAGE LIGHTBOX                      -->
+  <!-- ========================================== -->
+  <div id="image-modal" class="hidden fixed inset-0 bg-black/90 z-[60] flex items-center justify-center p-4" onclick="closeImageModal()">
+    <button type="button" class="absolute top-4 right-4 text-white text-3xl w-10 h-10 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20">×</button>
+    <img id="image-modal-src" src="" alt="Full Preview" class="max-w-full max-h-[85vh] rounded-xl shadow-2xl object-contain" onclick="event.stopPropagation()" />
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: CONFIRMATION DIALOG                 -->
+  <!-- ========================================== -->
+  <div id="confirm-modal" class="hidden fixed inset-0 bg-navy-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 class="font-bold text-lg text-navy-900" id="confirm-title">Confirm Action</h3>
+      <p class="text-sm text-slate-600" id="confirm-message"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Cancel</button>
+        <button type="button" id="confirm-yes-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ========================================================
+    // CONSTANTS & STATE
+    // ========================================================
+    var STORAGE_KEY = 'kfs_neurosurgery_logbook_v2';
+    var GSHEET_URL_KEY = 'kfs_gsheet_url';
+    var STAGE_DAYS = {
+      '2 Weeks': 14,
+      '3 Months': 90,
+      '6 Months': 180
+    };
+
+    var patients = [];
+    var currentPatientId = null;
+    var syncState = 'local';
+    var confirmCallback = null;
+
+    // ========================================================
+    // DATE HELPERS
+    // ========================================================
+    function dateOffset(days) {
+      var d = new Date();
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+
+    function addDays(dateStr, days) {
+      if (!dateStr) return '';
+      var d = new Date(dateStr + 'T00:00:00');
+      if (isNaN(d.getTime())) return '';
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+
+    function diffDaysFromToday(targetDateStr) {
+      if (!targetDateStr) return 9999;
+      var today = new Date();
+      today.setHours(0, 0, 0, 0);
+      var target = new Date(targetDateStr + 'T00:00:00');
+      return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    }
+
+    function escapeHtml(text) {
+      if (text === null || text === undefined) return '';
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // ========================================================
+    // STORAGE & SAMPLE CASES
+    // ========================================================
+    function loadData() {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            patients = parsed;
+            return;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to read localStorage:', err);
+      }
+
+      // Seed 2 realistic neurosurgery cases when empty
+      patients = [
+        {
+          id: 'KFS-2026-101',
+          name: 'أحمد سعيد حسن (Ahmed Saeed)',
+          age: 48,
+          sex: 'Male',
+          phone1: '01012345678',
+          phone2: '01298765432',
+          category: 'Spine',
+          diagnosis: 'L4-L5 Posterolateral Disc Prolapse with Lt Sciatica',
+          preopStatus: 'GCS 15/15, Lt EHL power G3/5, intact sphincters, SLR +ve 30 deg.',
+          preopImage: '',
+          surgeryDate: dateOffset(-88),
+          procedure: 'L4-L5 Microlumbar Discectomy & TLIF',
+          surgeon: 'Prof. A. El-Sayed / Dr. M. Hisham',
+          recordedBy: 'د. محمود هشام',
+          postopStatus: 'Improved',
+          postopWound: 'Dry / Clean',
+          postopExam: 'Conscious, moving both LL, Lt EHL improved to G4/5, no new deficit.',
+          postopMeds: 'Cefotaxime 1g IV/12h, Paracetamol 1g IV/8h, Pregabalin 75mg nocte.',
+          postopImage: '',
+          followUps: [
+            {
+              id: 'FU-101-2W',
+              stage: '2 Weeks',
+              date: dateOffset(-74),
+              wound: 'Clean/Healed',
+              clinicalStatus: 'Improved',
+              notes: 'Sutures removed, wound healed nicely. Radicular pain resolved.',
+              recordedBy: 'Dr. Mohamed Selam',
+              image: ''
+            }
+          ]
+        },
+        {
+          id: 'KFS-2026-102',
+          name: 'محمود إبراهيم (Mahmoud Ibrahim)',
+          age: 26,
+          sex: 'Male',
+          phone1: '01099887766',
+          phone2: '01055443322',
+          category: 'Trauma',
+          diagnosis: 'Acute Rt Temporoparietal Epidural Hematoma (EDH)',
+          preopStatus: 'GCS 11/15 (E3V3M5), anisocoria Rt > Lt.',
+          preopImage: '',
+          surgeryDate: dateOffset(-10),
+          procedure: 'Rt Craniotomy & Evacuation of EDH',
+          surgeon: 'On-call Neurosurgery Team',
+          recordedBy: 'Dr. Mahmoud Hisham',
+          postopStatus: 'Improved',
+          postopWound: 'Dry / Clean',
+          postopExam: 'GCS 15/15, pupils equal & reactive bilaterally, intact motor power 5/5 all limbs.',
+          postopMeds: 'Ceftriaxone 1g IV/12h, Phenytoin 100mg IV/8h, Pantoprazole 40mg IV/24h.',
+          postopImage: '',
+          followUps: []
+        }
+      ];
+      saveData();
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+      } catch (err) {
+        console.error('Failed to save to localStorage:', err);
+        showToast('Storage full! Consider clearing old images or exporting CSV.', 'error');
+      }
+      updateStats();
+    }
+
+    // ========================================================
+    // UI FEEDBACK (TOAST / CONFIRM / IMAGES)
+    // ========================================================
+    function showToast(msg, type) {
+      var container = document.getElementById('toast-container');
+      var el = document.createElement('div');
+      var colorClass = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'info'
+          ? 'bg-navy-900 text-white'
+          : 'bg-emerald-600 text-white';
+      var iconClass = type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check';
+      el.className = colorClass + ' px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 pointer-events-auto animate-fade';
+      el.innerHTML = '<i class="fa-solid ' + iconClass + '"></i><span>' + escapeHtml(msg) + '</span>';
+      container.appendChild(el);
+      setTimeout(function () {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.3s';
+        setTimeout(function () { el.remove(); }, 300);
+      }, 3000);
+    }
+
+    function showConfirm(title, message, onYes) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onYes;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    function previewImage(input, previewId, hiddenId) {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        var preview = document.getElementById(previewId);
+        preview.querySelector('img').src = e.target.result;
+        preview.classList.remove('hidden');
+        document.getElementById(hiddenId).value = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearImage(previewId, hiddenId) {
+      var preview = document.getElementById(previewId);
+      preview.classList.add('hidden');
+      preview.querySelector('img').src = '';
+      document.getElementById(hiddenId).value = '';
+    }
+
+    function openImageModal(src) {
+      if (!src) return;
+      document.getElementById('image-modal-src').src = src;
+      document.getElementById('image-modal').classList.remove('hidden');
+    }
+
+    function closeImageModal() {
+      document.getElementById('image-modal').classList.add('hidden');
+    }
+
+    // ========================================================
+    // NAVIGATION
+    // ========================================================
+    function switchTab(tab) {
+      var views = ['patients', 'add', 'due', 'export'];
+      views.forEach(function (v) {
+        var el = document.getElementById('view-' + v);
+        if (el) el.classList.add('hidden');
+      });
+      var activeView = document.getElementById('view-' + tab);
+      if (activeView) activeView.classList.remove('hidden');
+
+      var deskBtns = document.querySelectorAll('.nav-btn');
+      deskBtns.forEach(function (btn) {
+        btn.classList.remove('bg-medical-600', 'text-white');
+        btn.classList.add('text-slate-300', 'hover:text-white', 'hover:bg-slate-700');
+      });
+      var deskActive = document.getElementById('desk-nav-' + tab);
+      if (deskActive) {
+        deskActive.classList.add('bg-medical-600', 'text-white');
+        deskActive.classList.remove('text-slate-300', 'hover:text-white', 'hover:bg-slate-700');
+      }
+
+      var mobBtns = document.querySelectorAll('.mob-nav-btn');
+      mobBtns.forEach(function (btn) {
+        btn.classList.remove('text-medical-600');
+        btn.classList.add('text-slate-400');
+      });
+      var mobActive = document.getElementById('mob-nav-' + tab);
+      if (mobActive) {
+        mobActive.classList.add('text-medical-600');
+        mobActive.classList.remove('text-slate-400');
+      }
+
+      if (tab === 'patients') renderPatients();
+      if (tab === 'due') renderDueFollowUps();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ========================================================
+    // STATS & DUE CALCULATIONS
+    // ========================================================
+    function getDueItems() {
+      var items = [];
+      patients.forEach(function (p) {
+        if (!p.surgeryDate) return;
+        var doneStages = {};
+        (p.followUps || []).forEach(function (f) {
+          doneStages[f.stage] = f;
+        });
+        Object.keys(STAGE_DAYS).forEach(function (stage) {
+          var days = STAGE_DAYS[stage];
+          var dueDate = addDays(p.surgeryDate, days);
+          if (doneStages[stage]) {
+            items.push({
+              patient: p,
+              stage: stage,
+              dueDate: dueDate,
+              diff: diffDaysFromToday(dueDate),
+              status: 'completed',
+              record: doneStages[stage]
+            });
+          } else {
+            var diff = diffDaysFromToday(dueDate);
+            var status = diff < 0 ? 'overdue' : (diff <= 7 ? 'due_soon' : 'upcoming');
+            items.push({
+              patient: p,
+              stage: stage,
+              dueDate: dueDate,
+              diff: diff,
+              status: status,
+              record: null
+            });
+          }
+        });
+      });
+      items.sort(function (a, b) { return a.diff - b.diff; });
+      return items;
+    }
+
+    function updateStats() {
+      document.getElementById('stat-total').textContent = patients.length;
+      var completedFU = patients.reduce(function (sum, p) {
+        return sum + (p.followUps ? p.followUps.length : 0);
+      }, 0);
+      document.getElementById('stat-fu').textContent = completedFU;
+
+      var urgentCount = getDueItems().filter(function (i) {
+        return i.status === 'overdue' || i.status === 'due_soon';
+      }).length;
+      document.getElementById('stat-due').textContent = urgentCount;
+
+      var deskBadge = document.getElementById('desk-due-badge');
+      var mobBadge = document.getElementById('mob-due-badge');
+      if (urgentCount > 0) {
+        deskBadge.textContent = urgentCount;
+        deskBadge.classList.remove('hidden');
+        mobBadge.textContent = urgentCount;
+        mobBadge.classList.remove('hidden');
+      } else {
+        deskBadge.classList.add('hidden');
+        mobBadge.classList.add('hidden');
+      }
+    }
+
+    // ========================================================
+    // RENDER CASES LIST
+    // ========================================================
+    function renderStageBadge(patient, stage, shortLabel) {
+      var done = (patient.followUps || []).some(function (f) { return f.stage === stage; });
+      if (done) {
+        return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700">' + shortLabel + ' ✓</span>';
+      }
+      var dueDate = addDays(patient.surgeryDate, STAGE_DAYS[stage]);
+      var diff = diffDaysFromToday(dueDate);
+      if (diff < 0) {
+        return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700">' + shortLabel + ' !</span>';
+      }
+      if (diff <= 7) {
+        return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">' + shortLabel + '</span>';
+      }
+      return '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-500">' + shortLabel + '</span>';
+    }
+
+    function renderPatients() {
+      var q = (document.getElementById('search-input').value || '').toLowerCase().trim();
+      var cat = document.getElementById('category-filter').value || 'All';
+      var list = document.getElementById('patients-list');
+
+      var filtered = patients.filter(function (p) {
+        var matchCat = (cat === 'All' || p.category === cat);
+        var matchQ = !q ||
+          String(p.name || '').toLowerCase().indexOf(q) !== -1 ||
+          String(p.id || '').toLowerCase().indexOf(q) !== -1 ||
+          String(p.diagnosis || '').toLowerCase().indexOf(q) !== -1 ||
+          String(p.surgeon || '').toLowerCase().indexOf(q) !== -1 ||
+          String(p.recordedBy || '').toLowerCase().indexOf(q) !== -1;
+        return matchCat && matchQ;
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML =
+          '<div class="col-span-full bg-white rounded-2xl p-10 text-center border border-dashed border-slate-300">' +
+            '<i class="fa-solid fa-folder-open text-3xl text-slate-300 mb-2"></i>' +
+            '<p class="text-sm font-semibold text-slate-600">No cases found</p>' +
+            '<p class="text-xs text-slate-400 mt-1">Adjust your search or add a new surgical case.</p>' +
+          '</div>';
+        return;
+      }
+
+      list.innerHTML = filtered.map(function (p) {
+        var safeId = escapeHtml(p.id);
+        return '' +
+          '<div onclick="openCaseDetailModal(\'' + safeId + '\')" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 hover:border-medical-500 hover:shadow-md transition cursor-pointer flex flex-col justify-between gap-3">' +
+            '<div>' +
+              '<div class="flex items-start justify-between gap-2">' +
+                '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-medical-50 text-medical-700 border border-medical-100">' + escapeHtml(p.category) + '</span>' +
+                '<span class="text-[11px] font-mono font-semibold text-slate-400">' + safeId + '</span>' +
+              '</div>' +
+              '<h3 dir="auto" class="font-bold text-navy-900 text-base mt-2 leading-snug">' + escapeHtml(p.name) + '</h3>' +
+              '<p dir="auto" class="text-xs text-slate-600 mt-1 line-clamp-2">' + escapeHtml(p.diagnosis) + '</p>' +
+              '<div class="mt-2 text-[11px] text-slate-500 space-y-0.5">' +
+                '<p dir="auto"><i class="fa-solid fa-user-doctor w-4 text-slate-400"></i> ' + escapeHtml(p.surgeon || 'N/A') + '</p>' +
+                '<p dir="auto"><i class="fa-solid fa-pen-to-square w-4 text-slate-400"></i> By: ' + escapeHtml(p.recordedBy || 'N/A') + '</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center justify-between pt-2.5 border-t border-slate-100 gap-2">' +
+              '<span class="text-[11px] text-slate-500"><i class="fa-regular fa-calendar mr-1 text-slate-400"></i>' + escapeHtml(p.surgeryDate || 'N/A') + '</span>' +
+              '<div class="flex items-center gap-1">' +
+                renderStageBadge(p, '2 Weeks', '2W') +
+                renderStageBadge(p, '3 Months', '3M') +
+                renderStageBadge(p, '6 Months', '6M') +
+              '</div>' +
+            '</div>' +
+          '</div>';
+      }).join('');
+    }
+
+    // ========================================================
+    // CASE DETAILS MODAL
+    // ========================================================
+    function openCaseDetailModal(id) {
+      var p = patients.find(function (x) { return x.id === id; });
+      if (!p) return;
+      currentPatientId = id;
+      document.getElementById('detail-modal-subtitle').textContent = p.id + ' • ' + p.category;
+
+      var doneMap = {};
+      (p.followUps || []).forEach(function (f) { doneMap[f.stage] = f; });
+
+      var timelineHtml = Object.keys(STAGE_DAYS).map(function (stage) {
+        var dueDate = addDays(p.surgeryDate, STAGE_DAYS[stage]);
+        var rec = doneMap[stage];
+        if (rec) {
+          var imgHtml = rec.image
+            ? '<img src="' + rec.image + '" onclick="openImageModal(this.src)" class="w-20 h-20 object-cover rounded-xl border border-emerald-200 cursor-pointer mt-2" />'
+            : '';
+          return '' +
+            '<div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-1.5">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<span class="font-bold text-sm text-emerald-900"><i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i>' + stage + '</span>' +
+                '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">' + escapeHtml(rec.date) + '</span>' +
+              '</div>' +
+              '<p class="text-xs text-slate-700"><strong>Wound:</strong> ' + escapeHtml(rec.wound) + ' • <strong>Status:</strong> ' + escapeHtml(rec.clinicalStatus || 'N/A') + '</p>' +
+              '<p class="text-xs text-slate-700"><strong>Recorded By:</strong> <span dir="auto">' + escapeHtml(rec.recordedBy) + '</span></p>' +
+              '<p dir="auto" class="text-xs text-slate-800 bg-white p-2.5 rounded-xl border border-emerald-100">' + escapeHtml(rec.notes) + '</p>' +
+              imgHtml +
+            '</div>';
+        }
+        var diff = diffDaysFromToday(dueDate);
+        var badge = diff < 0
+          ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Overdue (' + Math.abs(diff) + 'd)</span>'
+          : (diff <= 7
+            ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Due in ' + diff + 'd</span>'
+            : '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">' + dueDate + '</span>');
+        return '' +
+          '<div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex items-center justify-between gap-2">' +
+            '<div>' +
+              '<p class="font-bold text-sm text-navy-900">' + stage + '</p>' +
+              '<p class="text-[11px] text-slate-500">Scheduled: ' + dueDate + '</p>' +
+            '</div>' +
+            '<div class="flex items-center gap-2">' +
+              badge +
+              '<button type="button" onclick="openFollowUpModal(\'' + escapeHtml(p.id) + '\', \'' + stage + '\')" class="text-xs font-bold bg-medical-50 hover:bg-medical-100 text-medical-700 px-3 py-1.5 rounded-lg border border-medical-200">Record</button>' +
+            '</div>' +
+          '</div>';
+      }).join('');
+
+      var preImgHtml = p.preopImage
+        ? '<div class="pt-1"><p class="text-[11px] text-slate-500 mb-1">Pre-op Image:</p><img src="' + p.preopImage + '" onclick="openImageModal(this.src)" class="w-24 h-24 object-cover rounded-xl border border-slate-200 cursor-pointer" /></div>'
+        : '';
+      var postImgHtml = p.postopImage
+        ? '<div class="pt-1"><p class="text-[11px] text-slate-500 mb-1">Direct Post-op Image:</p><img src="' + p.postopImage + '" onclick="openImageModal(this.src)" class="w-24 h-24 object-cover rounded-xl border border-slate-200 cursor-pointer" /></div>'
+        : '';
+
+      document.getElementById('detail-modal-body').innerHTML = '' +
+        '<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">' +
+          '<div class="flex items-start justify-between gap-2">' +
+            '<div>' +
+              '<h2 dir="auto" class="text-lg font-bold text-navy-900">' + escapeHtml(p.name) + '</h2>' +
+              '<p class="text-xs text-slate-500">' + escapeHtml(p.age) + ' yrs • ' + escapeHtml(p.sex) + ' • Phone: ' + escapeHtml(p.phone1) + (p.phone2 ? ' / ' + escapeHtml(p.phone2) : '') + '</p>' +
+            '</div>' +
+            '<button type="button" onclick="deleteCase(\'' + escapeHtml(p.id) + '\')" class="text-xs text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg transition"><i class="fa-solid fa-trash-can mr-1"></i>Delete</button>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">' +
+            '<div class="space-y-1.5">' +
+              '<p class="font-bold uppercase tracking-wider text-slate-400 text-[10px]">Pre-op Info</p>' +
+              '<p dir="auto"><strong>Diagnosis:</strong> ' + escapeHtml(p.diagnosis) + '</p>' +
+              '<p dir="auto"><strong>Status:</strong> ' + escapeHtml(p.preopStatus || 'N/A') + '</p>' +
+              preImgHtml +
+            '</div>' +
+            '<div class="space-y-1.5">' +
+              '<p class="font-bold uppercase tracking-wider text-slate-400 text-[10px]">Operative &amp; Direct Post-op</p>' +
+              '<p><strong>Surgery Date:</strong> ' + escapeHtml(p.surgeryDate) + '</p>' +
+              '<p dir="auto"><strong>Procedure:</strong> ' + escapeHtml(p.procedure) + '</p>' +
+              '<p dir="auto"><strong>Surgeon:</strong> ' + escapeHtml(p.surgeon || 'N/A') + '</p>' +
+              '<p><strong>Status / Wound:</strong> ' + escapeHtml(p.postopStatus) + ' • ' + escapeHtml(p.postopWound) + '</p>' +
+              '<p dir="auto"><strong>Recorded By:</strong> ' + escapeHtml(p.recordedBy || 'N/A') + '</p>' +
+              postImgHtml +
+            '</div>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">' +
+            '<div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">' +
+              '<p class="font-bold uppercase tracking-wider text-slate-400 text-[10px] mb-1">Direct Post-op Examination</p>' +
+              '<p dir="auto" class="text-slate-700">' + escapeHtml(p.postopExam || 'N/A') + '</p>' +
+            '</div>' +
+            '<div class="bg-sky-50 rounded-xl p-2.5 border border-sky-100">' +
+              '<p class="font-bold uppercase tracking-wider text-sky-600 text-[10px] mb-1">Post-op Medications</p>' +
+              '<p dir="auto" class="text-slate-700">' + escapeHtml(p.postopMeds || 'N/A') + '</p>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex items-center justify-between pt-1">' +
+          '<h4 class="font-bold text-sm text-navy-900"><i class="fa-solid fa-timeline text-medical-600 mr-1.5"></i>Follow-up Timeline</h4>' +
+          '<button type="button" onclick="openFollowUpModal(\'' + escapeHtml(p.id) + '\')" class="bg-medical-600 hover:bg-medical-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition">' +
+            '<i class="fa-solid fa-plus mr-1"></i>Add Follow-up' +
+          '</button>' +
+        '</div>' +
+        '<div class="space-y-2.5">' + timelineHtml + '</div>';
+
+      document.getElementById('case-detail-modal').classList.remove('hidden');
+    }
+
+    function closeCaseDetailModal() {
+      document.getElementById('case-detail-modal').classList.add('hidden');
+    }
+
+    function deleteCase(id) {
+      showConfirm('Delete Case?', 'Are you sure you want to delete this case and its follow-ups locally?', function () {
+        patients = patients.filter(function (p) { return p.id !== id; });
+        saveData();
+        closeCaseDetailModal();
+        renderPatients();
+        showToast('Case deleted.', 'info');
+      });
+    }
+
+    // ========================================================
+    // SAVE CASE
+    // ========================================================
+    function saveCase(e) {
+      e.preventDefault();
+      var manualId = document.getElementById('p-id').value.trim();
+      var idVal = manualId || ('KFS-' + new Date().getFullYear() + '-' + String(Math.floor(100 + Math.random() * 900)));
+
+      if (patients.some(function (p) { return p.id.toLowerCase() === idVal.toLowerCase(); })) {
+        showToast('A case with this Patient ID already exists!', 'error');
+        return;
+      }
+
+      var newCase = {
+        id: idVal,
+        name: document.getElementById('p-name').value.trim(),
+        age: Number(document.getElementById('p-age').value),
+        sex: document.getElementById('p-sex').value,
+        phone1: document.getElementById('p-phone1').value.trim(),
+        phone2: document.getElementById('p-phone2').value.trim(),
+        category: document.getElementById('p-category').value,
+        diagnosis: document.getElementById('p-diagnosis').value.trim(),
+        preopStatus: document.getElementById('p-preop-status').value.trim(),
+        preopImage: document.getElementById('preop-data').value,
+        surgeryDate: document.getElementById('p-surgery-date').value,
+        procedure: document.getElementById('p-procedure').value.trim(),
+        surgeon: document.getElementById('p-surgeon').value.trim(),
+        recordedBy: document.getElementById('p-resident').value.trim(),
+        postopStatus: document.getElementById('p-postop-status').value,
+        postopWound: document.getElementById('p-postop-wound').value,
+        postopExam: document.getElementById('p-postop-exam').value.trim(),
+        postopMeds: document.getElementById('p-postop-meds').value.trim(),
+        postopImage: document.getElementById('postop-data').value,
+        followUps: []
+      };
+
+      patients.unshift(newCase);
+      saveData();
+      resetAddForm();
+      showToast('Case saved successfully!');
+      pushToGoogleSheet('addCase', prepareCaseForSheet(newCase));
+      switchTab('patients');
+      openCaseDetailModal(newCase.id);
+    }
+
+    function resetAddForm() {
+      document.getElementById('add-case-form').reset();
+      document.getElementById('p-surgery-date').value = dateOffset(0);
+      clearImage('preop-preview', 'preop-data');
+      clearImage('postop-preview', 'postop-data');
+    }
+
+    // ========================================================
+    // FOLLOW-UP MODAL
+    // ========================================================
+    function openFollowUpModal(patientId, presetStage) {
+      var p = patients.find(function (x) { return x.id === patientId; });
+      if (!p) return;
+      document.getElementById('fu-patient-id').value = p.id;
+      document.getElementById('fu-modal-patient-label').textContent = p.name + ' (' + p.id + ')';
+      document.getElementById('fu-date').value = dateOffset(0);
+      if (presetStage) document.getElementById('fu-stage').value = presetStage;
+      document.getElementById('fu-resident').value = '';
+      document.getElementById('fu-notes').value = '';
+      clearImage('fu-preview', 'fu-image-data');
+      document.getElementById('followup-modal').classList.remove('hidden');
+    }
+
+    function closeFollowUpModal() {
+      document.getElementById('followup-modal').classList.add('hidden');
+    }
+
+    function saveFollowUp(e) {
+      e.preventDefault();
+      var pid = document.getElementById('fu-patient-id').value;
+      var p = patients.find(function (x) { return x.id === pid; });
+      if (!p) return;
+
+      var stage = document.getElementById('fu-stage').value;
+      var fuRecord = {
+        id: 'FU-' + Date.now(),
+        stage: stage,
+        date: document.getElementById('fu-date').value,
+        wound: document.getElementById('fu-wound').value,
+        clinicalStatus: document.getElementById('fu-clinical-status').value,
+        notes: document.getElementById('fu-notes').value.trim(),
+        recordedBy: document.getElementById('fu-resident').value.trim(),
+        image: document.getElementById('fu-image-data').value
+      };
+
+      p.followUps = (p.followUps || []).filter(function (f) { return f.stage !== stage; });
+      p.followUps.push(fuRecord);
+
+      saveData();
+      closeFollowUpModal();
+      showToast(stage + ' follow-up saved!');
+      pushToGoogleSheet('addFollowUp', prepareFollowUpForSheet(pid, fuRecord));
+
+      renderPatients();
+      if (!document.getElementById('case-detail-modal').classList.contains('hidden')) {
+        openCaseDetailModal(pid);
+      }
+      if (!document.getElementById('view-due').classList.contains('hidden')) {
+        renderDueFollowUps();
+      }
+    }
+
+    // ========================================================
+    // DUE FOLLOW-UPS VIEW
+    // ========================================================
+    function renderDueFollowUps() {
+      var items = getDueItems();
+      var container = document.getElementById('due-list-container');
+
+      var groups = [
+        { key: 'overdue', title: 'Overdue', icon: 'fa-triangle-exclamation text-rose-600', badgeClass: 'bg-rose-100 text-rose-700' },
+        { key: 'due_soon', title: 'Due This Week', icon: 'fa-clock text-amber-600', badgeClass: 'bg-amber-100 text-amber-800' },
+        { key: 'upcoming', title: 'Upcoming', icon: 'fa-calendar-days text-sky-600', badgeClass: 'bg-sky-100 text-sky-800' },
+        { key: 'completed', title: 'Completed', icon: 'fa-circle-check text-emerald-600', badgeClass: 'bg-emerald-100 text-emerald-700' }
+      ];
+
+      var html = '';
+      groups.forEach(function (g) {
+        var list = items.filter(function (i) { return i.status === g.key; });
+        if (list.length === 0) return;
+
+        html += '<div class="space-y-2.5">' +
+          '<h3 class="font-bold text-sm text-navy-900 flex items-center gap-2">' +
+            '<i class="fa-solid ' + g.icon + '"></i> ' + g.title + ' (' + list.length + ')' +
+          '</h3>' +
+          '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">';
+
+        list.forEach(function (i) {
+          var subText = i.status === 'completed'
+            ? 'Completed: ' + escapeHtml(i.record.date)
+            : 'Due: ' + i.dueDate + ' • ' + (i.diff < 0 ? Math.abs(i.diff) + 'd late' : (i.diff === 0 ? 'Today' : 'in ' + i.diff + 'd'));
+
+          var actionBtn = i.status === 'completed'
+            ? '<button type="button" onclick="openCaseDetailModal(\'' + escapeHtml(i.patient.id) + '\')" class="shrink-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold px-3 py-2 rounded-xl border border-emerald-200">View</button>'
+            : '<button type="button" onclick="openFollowUpModal(\'' + escapeHtml(i.patient.id) + '\', \'' + i.stage + '\')" class="shrink-0 bg-medical-600 hover:bg-medical-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm">Record</button>';
+
+          html += '<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between gap-3">' +
+            '<div class="min-w-0 cursor-pointer" onclick="openCaseDetailModal(\'' + escapeHtml(i.patient.id) + '\')">' +
+              '<div class="flex items-center gap-2">' +
+                '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ' + g.badgeClass + '">' + i.stage + '</span>' +
+                '<span class="text-[11px] text-slate-400 font-mono">' + escapeHtml(i.patient.id) + '</span>' +
+              '</div>' +
+              '<p dir="auto" class="font-bold text-sm text-navy-900 truncate mt-1">' + escapeHtml(i.patient.name) + '</p>' +
+              '<p class="text-xs text-slate-500 mt-0.5">' + subText + '</p>' +
+            '</div>' +
+            actionBtn +
+          '</div>';
+        });
+
+        html += '</div></div>';
+      });
+
+      if (!html) {
+        html = '<div class="bg-white rounded-2xl p-10 text-center border border-slate-200 text-slate-500 text-sm">No cases yet.</div>';
+      }
+      container.innerHTML = html;
+    }
+
+    // ========================================================
+    // EXPORT CSV (UTF-8 BOM FOR EXCEL ARABIC)
+    // ========================================================
+    function escapeCSV(val) {
+      if (val === null || val === undefined) return '';
+      return '"' + String(val).replace(/"/g, '""') + '"';
+    }
+
+    function exportToCSV() {
+      if (patients.length === 0) {
+        showToast('No data to export!', 'error');
+        return;
+      }
+
+      var headers = [
+        'Patient_ID', 'Name', 'Age', 'Sex', 'Phone_1', 'Phone_2', 'Category', 'Diagnosis',
+        'Preop_Status', 'Surgery_Date', 'Procedure', 'Surgeon', 'Recorded_By',
+        'Direct_Postop_Status', 'Direct_Postop_Wound', 'Direct_Postop_Exam', 'Postop_Medications',
+        '2W_Date', '2W_Wound', '2W_Clinical', '2W_Notes', '2W_By',
+        '3M_Date', '3M_Wound', '3M_Clinical', '3M_Notes', '3M_By',
+        '6M_Date', '6M_Wound', '6M_Clinical', '6M_Notes', '6M_By'
+      ];
+
+      var rows = patients.map(function (p) {
+        var fu = {};
+        (p.followUps || []).forEach(function (f) { fu[f.stage] = f; });
+        var f2 = fu['2 Weeks'] || {};
+        var f3 = fu['3 Months'] || {};
+        var f6 = fu['6 Months'] || {};
+        return [
+          p.id, p.name, p.age, p.sex, p.phone1, p.phone2, p.category, p.diagnosis,
+          p.preopStatus, p.surgeryDate, p.procedure, p.surgeon, p.recordedBy,
+          p.postopStatus, p.postopWound, p.postopExam, p.postopMeds,
+          f2.date, f2.wound, f2.clinicalStatus, f2.notes, f2.recordedBy,
+          f3.date, f3.wound, f3.clinicalStatus, f3.notes, f3.recordedBy,
+          f6.date, f6.wound, f6.clinicalStatus, f6.notes, f6.recordedBy
+        ].map(escapeCSV).join(',');
+      });
+
+      var csvContent = '\uFEFF' + [headers.map(escapeCSV).join(',')].concat(rows).join('\r\n');
+      var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'KFS_Neurosurgery_Logbook_' + dateOffset(0) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV exported successfully!');
+    }
+
+    function confirmClearAll() {
+      showConfirm('Clear All Local Data?', 'This will permanently delete all cases stored in this browser.', function () {
+        patients = [];
+        saveData();
+        renderPatients();
+        showToast('All local data cleared.', 'info');
+        switchTab('patients');
+      });
+    }
+
+    // ========================================================
+    // GOOGLE SHEETS LIVE TWO-WAY SYNC
+    // ========================================================
+    function getGSheetUrl() {
+      return (localStorage.getItem(GSHEET_URL_KEY) || '').trim();
+    }
+
+    function setSyncStatus(state, subText) {
+      syncState = state;
+      var dot = document.getElementById('sync-dot');
+      var label = document.getElementById('sync-label');
+      var mDot = document.getElementById('modal-sync-dot');
+      var mStatus = document.getElementById('modal-sync-status');
+      var mSub = document.getElementById('modal-sync-sub');
+
+      var map = {
+        local:   { color: 'bg-slate-400', text: 'Local Only', sub: 'Paste your Web App URL to sync live.' },
+        syncing: { color: 'bg-amber-400 animate-pulse', text: 'Syncing...', sub: 'Communicating with Google Sheets...' },
+        synced:  { color: 'bg-emerald-400', text: 'Synced', sub: 'Connected & up to date.' },
+        error:   { color: 'bg-rose-500', text: 'Sync Error', sub: 'Could not reach Google Sheet. Working offline.' }
+      };
+      var cfg = map[state] || map.local;
+
+      if (dot) dot.className = 'w-2.5 h-2.5 rounded-full ' + cfg.color;
+      if (label) label.textContent = cfg.text;
+      if (mDot) mDot.className = 'w-3 h-3 rounded-full ' + cfg.color;
+      if (mStatus) mStatus.textContent = cfg.text;
+      if (mSub) mSub.textContent = subText || cfg.sub;
+    }
+
+    function openSyncModal() {
+      document.getElementById('gsheet-url-input').value = getGSheetUrl();
+      setSyncStatus(getGSheetUrl() ? syncState : 'local');
+      document.getElementById('sync-modal').classList.remove('hidden');
+    }
+
+    function closeSyncModal() {
+      document.getElementById('sync-modal').classList.add('hidden');
+    }
+
+    function saveGSheetUrl() {
+      var url = document.getElementById('gsheet-url-input').value.trim();
+      if (!url) {
+        showToast('Please paste a valid Google Apps Script URL.', 'error');
+        return;
+      }
+      localStorage.setItem(GSHEET_URL_KEY, url);
+      showToast('URL saved. Syncing...', 'info');
+      syncFromGoogleSheet(true);
+    }
+
+    function clearGSheetUrl() {
+      localStorage.removeItem(GSHEET_URL_KEY);
+      document.getElementById('gsheet-url-input').value = '';
+      setSyncStatus('local');
+      showToast('Disconnected from Google Sheets.', 'info');
+    }
+
+    function sanitizeImageForSheet(imgData) {
+      if (!imgData) return '';
+      if (imgData.length <= 49000) return imgData;
+      return '[Image stored locally - exceeds 50k cell limit]';
+    }
+
+    function prepareCaseForSheet(c) {
+      return {
+        Patient_ID: c.id,
+        Name: c.name,
+        Age: c.age,
+        Sex: c.sex,
+        Phone_1: c.phone1,
+        Phone_2: c.phone2,
+        Category: c.category,
+        Diagnosis: c.diagnosis,
+        Preop_Status: c.preopStatus,
+        Preop_Image: sanitizeImageForSheet(c.preopImage),
+        Surgery_Date: c.surgeryDate,
+        Procedure: c.procedure,
+        Surgeon: c.surgeon,
+        Recorded_By: c.recordedBy,
+        Direct_Postop_Status: c.postopStatus,
+        Direct_Postop_Wound: c.postopWound,
+        Direct_Postop_Exam: c.postopExam,
+        Postop_Medications: c.postopMeds,
+        Direct_Postop_Image: sanitizeImageForSheet(c.postopImage)
+      };
+    }
+
+    function prepareFollowUpForSheet(patientId, f) {
+      return {
+        FU_ID: f.id,
+        Patient_ID: patientId,
+        Stage: f.stage,
+        FU_Date: f.date,
+        Wound_Status: f.wound,
+        Clinical_Status: f.clinicalStatus,
+        Clinical_Notes: f.notes,
+        Recorded_By: f.recordedBy,
+        Image_Upload: sanitizeImageForSheet(f.image)
+      };
+    }
+
+    function pushToGoogleSheet(action, data) {
+      var url = getGSheetUrl();
+      if (!url) return;
+      setSyncStatus('syncing');
+      fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: action, data: data })
+      })
+      .then(function () {
+        setSyncStatus('synced', 'Last push: ' + new Date().toLocaleTimeString());
+      })
+      .catch(function (err) {
+        console.error('Sync POST error:', err);
+        setSyncStatus('error');
+        showToast('Saved locally, but cloud sync failed.', 'error');
+      });
+    }
+
+    function syncFromGoogleSheet(showFeedback) {
+      var url = getGSheetUrl();
+      if (!url) {
+        if (showFeedback) showToast('No Google Sheet URL configured.', 'error');
+        setSyncStatus('local');
+        return;
+      }
+
+      setSyncStatus('syncing');
+      var sep = url.indexOf('?') !== -1 ? '&' : '?';
+      fetch(url + sep + 'action=getAll')
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (payload) {
+          var remotePatients = Array.isArray(payload.patients) ? payload.patients : [];
+          var remoteFollowUps = Array.isArray(payload.followUps) ? payload.followUps : [];
+
+          var map = {};
+          patients.forEach(function (p) { map[p.id] = p; });
+
+          remotePatients.forEach(function (rp) {
+            var id = rp.Patient_ID || rp.id;
+            if (!id) return;
+            var ex = map[id] || { followUps: [] };
+            var preImg = (rp.Preop_Image && String(rp.Preop_Image).indexOf('data:image') === 0) ? rp.Preop_Image : (ex.preopImage || '');
+            var postImg = (rp.Direct_Postop_Image && String(rp.Direct_Postop_Image).indexOf('data:image') === 0) ? rp.Direct_Postop_Image : (ex.postopImage || '');
+            map[id] = {
+              id: id,
+              name: rp.Name || ex.name || '',
+              age: Number(rp.Age !== undefined && rp.Age !== '' ? rp.Age : (ex.age || 0)),
+              sex: rp.Sex || ex.sex || 'Male',
+              phone1: String(rp.Phone_1 || ex.phone1 || ''),
+              phone2: String(rp.Phone_2 || ex.phone2 || ''),
+              category: rp.Category || ex.category || 'Trauma',
+              diagnosis: rp.Diagnosis || ex.diagnosis || '',
+              preopStatus: rp.Preop_Status || ex.preopStatus || '',
+              preopImage: preImg,
+              surgeryDate: rp.Surgery_Date ? String(rp.Surgery_Date).split('T')[0] : (ex.surgeryDate || ''),
+              procedure: rp.Procedure || ex.procedure || '',
+              surgeon: rp.Surgeon || ex.surgeon || '',
+              recordedBy: rp.Recorded_By || ex.recordedBy || '',
+              postopStatus: rp.Direct_Postop_Status || ex.postopStatus || 'Improved',
+              postopWound: rp.Direct_Postop_Wound || ex.postopWound || 'Dry / Clean',
+              postopExam: rp.Direct_Postop_Exam || ex.postopExam || '',
+              postopMeds: rp.Postop_Medications || ex.postopMeds || '',
+              postopImage: postImg,
+              followUps: ex.followUps || []
+            };
+          });
+
+          remoteFollowUps.forEach(function (rf) {
+            var pid = rf.Patient_ID || rf.patientId;
+            var fid = rf.FU_ID || rf.id;
+            if (!pid || !fid || !map[pid]) return;
+            var target = map[pid];
+            target.followUps = target.followUps || [];
+            var idx = target.followUps.findIndex(function (f) { return f.id === fid || f.stage === rf.Stage; });
+            var fuImg = (rf.Image_Upload && String(rf.Image_Upload).indexOf('data:image') === 0)
+              ? rf.Image_Upload
+              : (idx >= 0 ? target.followUps[idx].image : '');
+            var merged = {
+              id: fid,
+              stage: rf.Stage || '2 Weeks',
+              date: rf.FU_Date ? String(rf.FU_Date).split('T')[0] : '',
+              wound: rf.Wound_Status || 'Clean/Healed',
+              clinicalStatus: rf.Clinical_Status || 'Improved',
+              notes: rf.Clinical_Notes || '',
+              recordedBy: rf.Recorded_By || '',
+              image: fuImg
+            };
+            if (idx >= 0) target.followUps[idx] = merged;
+            else target.followUps.push(merged);
+          });
+
+          patients = Object.keys(map).map(function (k) { return map[k]; });
+          saveData();
+          renderPatients();
+          if (!document.getElementById('view-due').classList.contains('hidden')) renderDueFollowUps();
+          if (!document.getElementById('case-detail-modal').classList.contains('hidden') && currentPatientId) openCaseDetailModal(currentPatientId);
+
+          setSyncStatus('synced', 'Last synced: ' + new Date().toLocaleTimeString());
+          if (showFeedback) showToast('Synced with Google Sheets!');
+        })
+        .catch(function (err) {
+          console.error('Sync GET error:', err);
+          setSyncStatus('error');
+          if (showFeedback) showToast('Sync failed. Check URL & deployment access.', 'error');
+        });
+    }
+
+    // ========================================================
+    // INITIALIZATION
+    // ========================================================
+    window.addEventListener('DOMContentLoaded', function () {
+      document.getElementById('confirm-yes-btn').addEventListener('click', function () {
+        if (confirmCallback) confirmCallback();
+        closeConfirmModal();
+      });
+
+      loadData();
+      document.getElementById('p-surgery-date').value = dateOffset(0);
+      renderPatients();
+      updateStats();
+
+      if (getGSheetUrl()) {
+        setSyncStatus('synced', 'Connected');
+        syncFromGoogleSheet(false);
+      } else {
+        setSyncStatus('local');
+      }
+    });
+  </script>
+</body>
+</html>
