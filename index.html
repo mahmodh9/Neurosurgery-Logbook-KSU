@@ -241,17 +241,13 @@
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Pre-op Image (CT / MRI Photo)</label>
-              <div class="flex items-center gap-3">
-                <label class="cursor-pointer flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 transition">
-                  <i class="fa-solid fa-camera text-medical-600"></i> Upload / Camera
-                  <input type="file" accept="image/*" class="hidden" onchange="previewImage(this, 'preop-preview', 'preop-data')" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Pre-op Images (CT / MRI Photos — Multiple Allowed)</label>
+              <div class="flex flex-col gap-2">
+                <label class="cursor-pointer w-fit flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 transition">
+                  <i class="fa-solid fa-images text-medical-600"></i> Upload / Camera (Multiple)
+                  <input type="file" accept="image/*" multiple class="hidden" onchange="previewMultipleImages(this, 'preop-preview', 'preop')" />
                 </label>
-                <div id="preop-preview" class="hidden relative">
-                  <img src="" alt="Pre-op Preview" class="w-16 h-16 object-cover rounded-xl border border-slate-200 shadow-sm cursor-pointer" onclick="openImageModal(this.src)" />
-                  <button type="button" onclick="clearImage('preop-preview', 'preop-data')" class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow">×</button>
-                </div>
-                <input type="hidden" id="preop-data" />
+                <div id="preop-preview" class="flex flex-wrap gap-2"></div>
               </div>
             </div>
           </div>
@@ -323,17 +319,13 @@
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Direct Post-op Image / Wound Photo</label>
-              <div class="flex items-center gap-3">
-                <label class="cursor-pointer flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 transition">
-                  <i class="fa-solid fa-camera text-teal-600"></i> Upload / Camera
-                  <input type="file" accept="image/*" class="hidden" onchange="previewImage(this, 'postop-preview', 'postop-data')" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Direct Post-op Images / Wound Photos (Multiple Allowed)</label>
+              <div class="flex flex-col gap-2">
+                <label class="cursor-pointer w-fit flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 transition">
+                  <i class="fa-solid fa-images text-teal-600"></i> Upload / Camera (Multiple)
+                  <input type="file" accept="image/*" multiple class="hidden" onchange="previewMultipleImages(this, 'postop-preview', 'postop')" />
                 </label>
-                <div id="postop-preview" class="hidden relative">
-                  <img src="" alt="Post-op Preview" class="w-16 h-16 object-cover rounded-xl border border-slate-200 shadow-sm cursor-pointer" onclick="openImageModal(this.src)" />
-                  <button type="button" onclick="clearImage('postop-preview', 'postop-data')" class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow">×</button>
-                </div>
-                <input type="hidden" id="postop-data" />
+                <div id="postop-preview" class="flex flex-wrap gap-2"></div>
               </div>
             </div>
           </div>
@@ -503,17 +495,13 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Wound / Imaging Photo (Optional)</label>
-          <div class="flex items-center gap-3">
-            <label class="cursor-pointer flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 transition">
-              <i class="fa-solid fa-camera text-medical-600"></i> Upload / Camera
-              <input type="file" accept="image/*" class="hidden" onchange="previewImage(this, 'fu-preview', 'fu-image-data')" />
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Wound / Imaging Photos (Optional — Multiple Allowed)</label>
+          <div class="flex flex-col gap-2">
+            <label class="cursor-pointer w-fit flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 transition">
+              <i class="fa-solid fa-images text-medical-600"></i> Upload / Camera (Multiple)
+              <input type="file" accept="image/*" multiple class="hidden" onchange="previewMultipleImages(this, 'fu-preview', 'fu')" />
             </label>
-            <div id="fu-preview" class="hidden relative">
-              <img src="" alt="Follow-up Preview" class="w-16 h-16 object-cover rounded-xl border border-slate-200 shadow-sm cursor-pointer" onclick="openImageModal(this.src)" />
-              <button type="button" onclick="clearImage('fu-preview', 'fu-image-data')" class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow">×</button>
-            </div>
-            <input type="hidden" id="fu-image-data" />
+            <div id="fu-preview" class="flex flex-wrap gap-2"></div>
           </div>
         </div>
 
@@ -571,7 +559,7 @@
         <div class="bg-sky-50 border border-sky-200 rounded-xl p-3.5 text-[11px] text-slate-700 space-y-1">
           <p class="font-bold text-sky-900">Notes:</p>
           <p>• New cases and follow-ups save immediately to localStorage and push in the background via POST.</p>
-          <p>• Full images stay in localStorage; if an image exceeds Google Sheets' 50,000-character cell limit, a placeholder note is sent instead.</p>
+          <p>• Multiple images stay stored locally on this device; Google Sheets receives a count note (since cells have a 50,000-character limit).</p>
         </div>
       </div>
     </div>
@@ -615,6 +603,12 @@
     var currentPatientId = null;
     var syncState = 'local';
     var confirmCallback = null;
+
+    var tempImages = {
+      preop: [],
+      postop: [],
+      fu: []
+    };
 
     // ========================================================
     // DATE HELPERS
@@ -668,7 +662,6 @@
         console.error('Failed to read localStorage:', err);
       }
 
-      // Seed 2 realistic neurosurgery cases when empty
       patients = [
         {
           id: 'KFS-2026-101',
@@ -680,7 +673,7 @@
           category: 'Spine',
           diagnosis: 'L4-L5 Posterolateral Disc Prolapse with Lt Sciatica',
           preopStatus: 'GCS 15/15, Lt EHL power G3/5, intact sphincters, SLR +ve 30 deg.',
-          preopImage: '',
+          preopImages: [],
           surgeryDate: dateOffset(-88),
           procedure: 'L4-L5 Microlumbar Discectomy & TLIF',
           surgeon: 'Prof. A. El-Sayed / Dr. M. Hisham',
@@ -689,7 +682,7 @@
           postopWound: 'Dry / Clean',
           postopExam: 'Conscious, moving both LL, Lt EHL improved to G4/5, no new deficit.',
           postopMeds: 'Cefotaxime 1g IV/12h, Paracetamol 1g IV/8h, Pregabalin 75mg nocte.',
-          postopImage: '',
+          postopImages: [],
           followUps: [
             {
               id: 'FU-101-2W',
@@ -699,7 +692,7 @@
               clinicalStatus: 'Improved',
               notes: 'Sutures removed, wound healed nicely. Radicular pain resolved.',
               recordedBy: 'Dr. Mohamed Selam',
-              image: ''
+              images: []
             }
           ]
         },
@@ -713,7 +706,7 @@
           category: 'Trauma',
           diagnosis: 'Acute Rt Temporoparietal Epidural Hematoma (EDH)',
           preopStatus: 'GCS 11/15 (E3V3M5), anisocoria Rt > Lt.',
-          preopImage: '',
+          preopImages: [],
           surgeryDate: dateOffset(-10),
           procedure: 'Rt Craniotomy & Evacuation of EDH',
           surgeon: 'On-call Neurosurgery Team',
@@ -722,7 +715,7 @@
           postopWound: 'Dry / Clean',
           postopExam: 'GCS 15/15, pupils equal & reactive bilaterally, intact motor power 5/5 all limbs.',
           postopMeds: 'Ceftriaxone 1g IV/12h, Phenytoin 100mg IV/8h, Pantoprazole 40mg IV/24h.',
-          postopImage: '',
+          postopImages: [],
           followUps: []
         }
       ];
@@ -740,7 +733,7 @@
     }
 
     // ========================================================
-    // UI FEEDBACK (TOAST / CONFIRM / IMAGES)
+    // UI FEEDBACK (TOAST / CONFIRM / MULTIPLE IMAGES)
     // ========================================================
     function showToast(msg, type) {
       var container = document.getElementById('toast-container');
@@ -773,24 +766,55 @@
       confirmCallback = null;
     }
 
-    function previewImage(input, previewId, hiddenId) {
-      var file = input.files && input.files[0];
-      if (!file) return;
-      var reader = new FileReader();
-      reader.onload = function (e) {
-        var preview = document.getElementById(previewId);
-        preview.querySelector('img').src = e.target.result;
-        preview.classList.remove('hidden');
-        document.getElementById(hiddenId).value = e.target.result;
-      };
-      reader.readAsDataURL(file);
+    function previewMultipleImages(input, previewId, key) {
+      var files = Array.from(input.files || []);
+      if (!files.length) return;
+      files.forEach(function (file) {
+        var reader = new FileReader();
+        reader.onload = function (e) {
+          tempImages[key].push(e.target.result);
+          renderTempImages(previewId, key);
+        };
+        reader.readAsDataURL(file);
+      });
+      input.value = '';
     }
 
-    function clearImage(previewId, hiddenId) {
-      var preview = document.getElementById(previewId);
-      preview.classList.add('hidden');
-      preview.querySelector('img').src = '';
-      document.getElementById(hiddenId).value = '';
+    function renderTempImages(previewId, key) {
+      var container = document.getElementById(previewId);
+      if (!container) return;
+      container.innerHTML = tempImages[key].map(function (src, idx) {
+        return '' +
+          '<div class="relative">' +
+            '<img src="' + src + '" onclick="openImageModal(this.src)" class="w-16 h-16 object-cover rounded-xl border border-slate-200 shadow-sm cursor-pointer" />' +
+            '<button type="button" onclick="removeTempImage(\'' + previewId + '\', \'' + key + '\', ' + idx + ')" class="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow">×</button>' +
+          '</div>';
+      }).join('');
+    }
+
+    function removeTempImage(previewId, key, idx) {
+      tempImages[key].splice(idx, 1);
+      renderTempImages(previewId, key);
+    }
+
+    function clearTempImages(previewId, key) {
+      tempImages[key] = [];
+      var container = document.getElementById(previewId);
+      if (container) container.innerHTML = '';
+    }
+
+    function renderImagesGallery(imagesArr, singleFallback, label) {
+      var list = Array.isArray(imagesArr) && imagesArr.length
+        ? imagesArr
+        : (singleFallback ? [singleFallback] : []);
+      if (!list.length) return '';
+      return '<div class="pt-1">' +
+        '<p class="text-[11px] text-slate-500 mb-1">' + label + ' (' + list.length + '):</p>' +
+        '<div class="flex flex-wrap gap-2">' +
+          list.map(function (src) {
+            return '<img src="' + src + '" onclick="openImageModal(this.src)" class="w-20 h-20 object-cover rounded-xl border border-slate-200 cursor-pointer" />';
+          }).join('') +
+        '</div></div>';
     }
 
     function openImageModal(src) {
@@ -997,9 +1021,7 @@
         var dueDate = addDays(p.surgeryDate, STAGE_DAYS[stage]);
         var rec = doneMap[stage];
         if (rec) {
-          var imgHtml = rec.image
-            ? '<img src="' + rec.image + '" onclick="openImageModal(this.src)" class="w-20 h-20 object-cover rounded-xl border border-emerald-200 cursor-pointer mt-2" />'
-            : '';
+          var imgHtml = renderImagesGallery(rec.images, rec.image, 'Follow-up Images');
           return '' +
             '<div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-1.5">' +
               '<div class="flex items-center justify-between gap-2">' +
@@ -1031,12 +1053,8 @@
           '</div>';
       }).join('');
 
-      var preImgHtml = p.preopImage
-        ? '<div class="pt-1"><p class="text-[11px] text-slate-500 mb-1">Pre-op Image:</p><img src="' + p.preopImage + '" onclick="openImageModal(this.src)" class="w-24 h-24 object-cover rounded-xl border border-slate-200 cursor-pointer" /></div>'
-        : '';
-      var postImgHtml = p.postopImage
-        ? '<div class="pt-1"><p class="text-[11px] text-slate-500 mb-1">Direct Post-op Image:</p><img src="' + p.postopImage + '" onclick="openImageModal(this.src)" class="w-24 h-24 object-cover rounded-xl border border-slate-200 cursor-pointer" /></div>'
-        : '';
+      var preImgHtml = renderImagesGallery(p.preopImages, p.preopImage, 'Pre-op Images');
+      var postImgHtml = renderImagesGallery(p.postopImages, p.postopImage, 'Direct Post-op Images');
 
       document.getElementById('detail-modal-body').innerHTML = '' +
         '<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">' +
@@ -1123,7 +1141,7 @@
         category: document.getElementById('p-category').value,
         diagnosis: document.getElementById('p-diagnosis').value.trim(),
         preopStatus: document.getElementById('p-preop-status').value.trim(),
-        preopImage: document.getElementById('preop-data').value,
+        preopImages: tempImages.preop.slice(),
         surgeryDate: document.getElementById('p-surgery-date').value,
         procedure: document.getElementById('p-procedure').value.trim(),
         surgeon: document.getElementById('p-surgeon').value.trim(),
@@ -1132,7 +1150,7 @@
         postopWound: document.getElementById('p-postop-wound').value,
         postopExam: document.getElementById('p-postop-exam').value.trim(),
         postopMeds: document.getElementById('p-postop-meds').value.trim(),
-        postopImage: document.getElementById('postop-data').value,
+        postopImages: tempImages.postop.slice(),
         followUps: []
       };
 
@@ -1148,8 +1166,8 @@
     function resetAddForm() {
       document.getElementById('add-case-form').reset();
       document.getElementById('p-surgery-date').value = dateOffset(0);
-      clearImage('preop-preview', 'preop-data');
-      clearImage('postop-preview', 'postop-data');
+      clearTempImages('preop-preview', 'preop');
+      clearTempImages('postop-preview', 'postop');
     }
 
     // ========================================================
@@ -1164,7 +1182,7 @@
       if (presetStage) document.getElementById('fu-stage').value = presetStage;
       document.getElementById('fu-resident').value = '';
       document.getElementById('fu-notes').value = '';
-      clearImage('fu-preview', 'fu-image-data');
+      clearTempImages('fu-preview', 'fu');
       document.getElementById('followup-modal').classList.remove('hidden');
     }
 
@@ -1187,7 +1205,7 @@
         clinicalStatus: document.getElementById('fu-clinical-status').value,
         notes: document.getElementById('fu-notes').value.trim(),
         recordedBy: document.getElementById('fu-resident').value.trim(),
-        image: document.getElementById('fu-image-data').value
+        images: tempImages.fu.slice()
       };
 
       p.followUps = (p.followUps || []).filter(function (f) { return f.stage !== stage; });
@@ -1383,10 +1401,9 @@
       showToast('Disconnected from Google Sheets.', 'info');
     }
 
-    function sanitizeImageForSheet(imgData) {
-      if (!imgData) return '';
-      if (imgData.length <= 49000) return imgData;
-      return '[Image stored locally - exceeds 50k cell limit]';
+    function sanitizeImagesForSheet(arr) {
+      if (!Array.isArray(arr) || !arr.length) return '';
+      return '[' + arr.length + ' image(s) stored locally]';
     }
 
     function prepareCaseForSheet(c) {
@@ -1400,7 +1417,7 @@
         Category: c.category,
         Diagnosis: c.diagnosis,
         Preop_Status: c.preopStatus,
-        Preop_Image: sanitizeImageForSheet(c.preopImage),
+        Preop_Image: sanitizeImagesForSheet(c.preopImages),
         Surgery_Date: c.surgeryDate,
         Procedure: c.procedure,
         Surgeon: c.surgeon,
@@ -1409,7 +1426,7 @@
         Direct_Postop_Wound: c.postopWound,
         Direct_Postop_Exam: c.postopExam,
         Postop_Medications: c.postopMeds,
-        Direct_Postop_Image: sanitizeImageForSheet(c.postopImage)
+        Direct_Postop_Image: sanitizeImagesForSheet(c.postopImages)
       };
     }
 
@@ -1423,7 +1440,7 @@
         Clinical_Status: f.clinicalStatus,
         Clinical_Notes: f.notes,
         Recorded_By: f.recordedBy,
-        Image_Upload: sanitizeImageForSheet(f.image)
+        Image_Upload: sanitizeImagesForSheet(f.images)
       };
     }
 
@@ -1472,9 +1489,7 @@
           remotePatients.forEach(function (rp) {
             var id = rp.Patient_ID || rp.id;
             if (!id) return;
-            var ex = map[id] || { followUps: [] };
-            var preImg = (rp.Preop_Image && String(rp.Preop_Image).indexOf('data:image') === 0) ? rp.Preop_Image : (ex.preopImage || '');
-            var postImg = (rp.Direct_Postop_Image && String(rp.Direct_Postop_Image).indexOf('data:image') === 0) ? rp.Direct_Postop_Image : (ex.postopImage || '');
+            var ex = map[id] || { followUps: [], preopImages: [], postopImages: [] };
             map[id] = {
               id: id,
               name: rp.Name || ex.name || '',
@@ -1485,7 +1500,7 @@
               category: rp.Category || ex.category || 'Trauma',
               diagnosis: rp.Diagnosis || ex.diagnosis || '',
               preopStatus: rp.Preop_Status || ex.preopStatus || '',
-              preopImage: preImg,
+              preopImages: Array.isArray(ex.preopImages) ? ex.preopImages : (ex.preopImage ? [ex.preopImage] : []),
               surgeryDate: rp.Surgery_Date ? String(rp.Surgery_Date).split('T')[0] : (ex.surgeryDate || ''),
               procedure: rp.Procedure || ex.procedure || '',
               surgeon: rp.Surgeon || ex.surgeon || '',
@@ -1494,7 +1509,7 @@
               postopWound: rp.Direct_Postop_Wound || ex.postopWound || 'Dry / Clean',
               postopExam: rp.Direct_Postop_Exam || ex.postopExam || '',
               postopMeds: rp.Postop_Medications || ex.postopMeds || '',
-              postopImage: postImg,
+              postopImages: Array.isArray(ex.postopImages) ? ex.postopImages : (ex.postopImage ? [ex.postopImage] : []),
               followUps: ex.followUps || []
             };
           });
@@ -1506,9 +1521,9 @@
             var target = map[pid];
             target.followUps = target.followUps || [];
             var idx = target.followUps.findIndex(function (f) { return f.id === fid || f.stage === rf.Stage; });
-            var fuImg = (rf.Image_Upload && String(rf.Image_Upload).indexOf('data:image') === 0)
-              ? rf.Image_Upload
-              : (idx >= 0 ? target.followUps[idx].image : '');
+            var existingImgs = idx >= 0
+              ? (Array.isArray(target.followUps[idx].images) ? target.followUps[idx].images : (target.followUps[idx].image ? [target.followUps[idx].image] : []))
+              : [];
             var merged = {
               id: fid,
               stage: rf.Stage || '2 Weeks',
@@ -1517,7 +1532,7 @@
               clinicalStatus: rf.Clinical_Status || 'Improved',
               notes: rf.Clinical_Notes || '',
               recordedBy: rf.Recorded_By || '',
-              image: fuImg
+              images: existingImgs
             };
             if (idx >= 0) target.followUps[idx] = merged;
             else target.followUps.push(merged);
