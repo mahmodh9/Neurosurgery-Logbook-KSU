@@ -587,7 +587,10 @@
         </div>
         <div class="space-y-2">
           <label class="block text-xs font-semibold text-slate-700">كلمة سر القسم</label>
-          <input type="password" id="access-key-input" autocomplete="off" class="input-field font-mono text-xs" />
+          <div class="relative">
+            <input type="password" id="access-key-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" class="input-field font-mono text-xs" style="padding-right:3rem" />
+            <button type="button" aria-label="Show password" onclick="togglePassword(this)" class="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-500"><i class="fa-solid fa-eye"></i></button>
+          </div>
           <label class="block text-xs font-semibold text-slate-700">Google Apps Script Web App (/exec) URL</label>
           <input type="url" id="gsheet-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="input-field font-mono text-xs" />
           <div class="flex gap-2 pt-1">
@@ -1281,6 +1284,12 @@
     }
     function openSyncModal() { document.getElementById('gsheet-url-input').value = getGSheetUrl(); document.getElementById('access-key-input').value = getAccessKey(); setSyncStatus(isConfigured() ? syncState : 'local'); document.getElementById('sync-modal').classList.remove('hidden'); }
     function closeSyncModal() { document.getElementById('sync-modal').classList.add('hidden'); }
+    function togglePassword(btn) {
+      var input = document.getElementById('access-key-input');
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.firstElementChild.className = 'fa-solid ' + (show ? 'fa-eye-slash' : 'fa-eye');
+    }
     function saveGSheetUrl() {
       var url = document.getElementById('gsheet-url-input').value.trim();
       var key = document.getElementById('access-key-input').value.trim();
