@@ -192,7 +192,7 @@
       <div class="flex flex-col sm:flex-row gap-2.5">
         <div class="relative flex-1">
           <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-          <input type="text" id="search-input" dir="auto" oninput="visibleCount=30;renderPatients()"
+          <input type="text" id="search-input" dir="auto" oninput="debouncedSearch()"
             placeholder="Search Name (عربي/EN), ID, Diagnosis, Surgeon..."
             class="w-full pl-11 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm shadow-soft focus:outline-none focus:ring-2 focus:ring-medical-500/30 focus:border-medical-500 transition" />
         </div>
@@ -727,6 +727,35 @@
       'Peripheral Nerve': ['Carpal Tunnel Release', 'Ulnar Nerve Decompression', 'Nerve Repair', 'Nerve Graft']
     };
 
+    var searchTimer = null;
+    function debouncedSearch() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () {
+        visibleCount = 30;
+        renderPatients();
+      }, 200);
+    }
+
+    function getFilteredPatients(cat, mon, q, useQuickFlags) {
+      var query = (q || '').toLowerCase().trim();
+      return patients.filter(function (p) {
+        if (useQuickFlags) {
+          if (filterStarredOnly && !p.starred) return false;
+          if (filterDraftOnly && !p.isDraft) return false;
+        }
+        if (cat !== 'All' && p.category !== cat) return false;
+        if (mon && (!p.surgeryDate || p.surgeryDate.indexOf(mon) !== 0)) return false;
+        if (query) {
+          return String(p.name || '').toLowerCase().indexOf(query) !== -1 ||
+            String(p.id || '').toLowerCase().indexOf(query) !== -1 ||
+            String(p.diagnosis || '').toLowerCase().indexOf(query) !== -1 ||
+            String(p.surgeon || '').toLowerCase().indexOf(query) !== -1 ||
+            String(p.recordedBy || '').toLowerCase().indexOf(query) !== -1;
+        }
+        return true;
+      });
+    }
+
     function renderQuickTemplates() {
       var cEl = document.getElementById('p-category');
       var box = document.getElementById('quick-templates-container');
@@ -803,11 +832,7 @@
 
       var cat = (document.getElementById('export-category') || {}).value || 'All';
       var mon = (document.getElementById('export-month') || {}).value || '';
-      var filtered = patients.filter(function (p) {
-        var matchCat = (cat === 'All' || p.category === cat);
-        var matchMon = !mon || (p.surgeryDate && p.surgeryDate.indexOf(mon) === 0);
-        return matchCat && matchMon;
-      });
+      var filtered = getFilteredPatients(cat, mon, '', false);
 
       if (labelEl) labelEl.textContent = (mon || 'All Time') + ' • ' + cat;
 
@@ -1127,16 +1152,36 @@
       }
       return imageCache[id];
     }
-    function hydrateImages(root) {
-      if (!root) return;
-      root.querySelectorAll('img[data-drive-id]').forEach(function (img) {
+    var imgObserver = ('IntersectionObserver' in window) ? new IntersectionObserver(function (entries, obs) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var img = entry.target;
+        obs.unobserve(img);
         var id = img.getAttribute('data-drive-id');
+        if (!id) return;
         fetchDriveImage(id).then(function (url) {
           img.src = url;
         }).catch(function () {
           img.style.opacity = '0.35';
           img.title = 'Could not load image';
         });
+      });
+    }, { rootMargin: '120px' }) : null;
+
+    function hydrateImages(root) {
+      if (!root) return;
+      root.querySelectorAll('img[data-drive-id]').forEach(function (img) {
+        if (imgObserver) {
+          imgObserver.observe(img);
+        } else {
+          var id = img.getAttribute('data-drive-id');
+          fetchDriveImage(id).then(function (url) {
+            img.src = url;
+          }).catch(function () {
+            img.style.opacity = '0.35';
+            img.title = 'Could not load image';
+          });
+        }
       });
     }
 
@@ -1165,6 +1210,7 @@
     }
 
     function openAddCaseTab() {
+      refreshDatalists();
       resetAddForm();
       switchTab('add');
     }
@@ -1190,7 +1236,6 @@
     }
 
     function updateStats() {
-      refreshDatalists();
       document.getElementById('stat-total').textContent = patients.length;
       document.getElementById('stat-fu').textContent = patients.reduce(function (s, p) { return s + (p.followUps ? p.followUps.length : 0); }, 0);
       var urgentCount = getDueItems().filter(function (i) { return i.status === 'overdue' || i.status === 'due_soon'; }).length;
@@ -1215,19 +1260,7 @@
       var cat = document.getElementById('category-filter').value || 'All';
       var mon = document.getElementById('month-filter').value || '';
       var list = document.getElementById('patients-list');
-      var filtered = patients.filter(function (p) {
-        var matchStar = !filterStarredOnly || !!p.starred;
-        var matchDraft = !filterDraftOnly || !!p.isDraft;
-        var matchCat = (cat === 'All' || p.category === cat);
-        var matchMon = !mon || (p.surgeryDate && p.surgeryDate.indexOf(mon) === 0);
-        var matchQ = !q ||
-          String(p.name || '').toLowerCase().indexOf(q) !== -1 ||
-          String(p.id || '').toLowerCase().indexOf(q) !== -1 ||
-          String(p.diagnosis || '').toLowerCase().indexOf(q) !== -1 ||
-          String(p.surgeon || '').toLowerCase().indexOf(q) !== -1 ||
-          String(p.recordedBy || '').toLowerCase().indexOf(q) !== -1;
-        return matchStar && matchDraft && matchCat && matchMon && matchQ;
-      });
+      var filtered = getFilteredPatients(cat, mon, q, true);
       if (!filtered.length) {
         list.innerHTML = '<div class="col-span-full bg-white rounded-3xl p-10 text-center border border-dashed border-slate-300 shadow-soft"><i class="fa-solid fa-folder-open text-4xl text-slate-300 mb-3"></i><p class="text-sm font-semibold text-slate-600">No cases found</p><p class="text-xs text-slate-400 mt-1">Tap "Add Case" below to register a new patient.</p></div>';
         return;
@@ -1589,11 +1622,7 @@
     function exportToCSV() {
       var cat = document.getElementById('export-category').value || 'All';
       var mon = document.getElementById('export-month').value || '';
-      var filtered = patients.filter(function (p) {
-        var matchCat = (cat === 'All' || p.category === cat);
-        var matchMon = !mon || (p.surgeryDate && p.surgeryDate.indexOf(mon) === 0);
-        return matchCat && matchMon;
-      });
+      var filtered = getFilteredPatients(cat, mon, '', false);
       if (!filtered.length) { showToast('No matching cases to export!', 'error'); return; }
       var headers = ['Patient_ID','Name','Age','Sex','Phone_1','Phone_2','Category','Diagnosis','Preop_Status','Preop_Image_URLs','Surgery_Date','Procedure','Surgeon','Recorded_By','Resident_Role','Starred','Is_Draft','Direct_Postop_Status','Direct_Postop_Wound','Direct_Postop_Exam','Preop_Antibiotics','Immediate_Postop_Pain_Drugs','Outward_Drugs','Direct_Postop_Image_URLs','2W_Date','2W_Wound','2W_Clinical','2W_Notes','2W_By','3M_Date','3M_Wound','3M_Clinical','3M_Notes','3M_By','6M_Date','6M_Wound','6M_Clinical','6M_Notes','6M_By'];
       var rows = filtered.map(function (p) {
