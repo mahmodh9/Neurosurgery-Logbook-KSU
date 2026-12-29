@@ -213,13 +213,26 @@
             class="sm:w-40 px-3 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-medium text-slate-700 shadow-soft focus:outline-none focus:ring-2 focus:ring-medical-500/30" />
         </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" id="filter-starred-btn" onclick="toggleQuickFilter('starred')" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-amber-400 transition flex items-center gap-1.5">
-          <i class="fa-solid fa-star text-amber-400"></i> Starred Only
-        </button>
-        <button type="button" id="filter-draft-btn" onclick="toggleQuickFilter('draft')" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-orange-400 transition flex items-center gap-1.5">
-          <i class="fa-solid fa-pen-ruler text-orange-500"></i> Draft / Incomplete
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="filter-starred-btn" onclick="toggleQuickFilter('starred')" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-amber-400 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-star text-amber-400"></i> Starred Only
+          </button>
+          <button type="button" id="filter-draft-btn" onclick="toggleQuickFilter('draft')" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-orange-400 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-pen-ruler text-orange-500"></i> Draft / Incomplete
+          </button>
+          <button type="button" id="filter-pending-path-btn" onclick="toggleQuickFilter('pendingPath')" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-purple-400 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-flask text-purple-500"></i> Pending Path/Cult
+          </button>
+          <select id="role-filter" onchange="visibleCount=30;renderPatients()" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 focus:outline-none focus:ring-2 focus:ring-medical-500/30">
+            <option value="All">All Roles</option>
+            <option value="Observed">Observed</option>
+            <option value="Assisted">Assisted</option>
+            <option value="Performed Supervised">Performed Supervised</option>
+            <option value="Performed Independent">Performed Independent</option>
+          </select>
+        </div>
+        <span id="visible-count-badge" class="text-[11px] font-bold text-slate-500 bg-white px-3 py-1.5 rounded-xl border border-slate-200">Showing 0 cases</span>
       </div>
 
       <div id="patients-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
@@ -297,6 +310,14 @@
                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Exact Diagnosis *</label>
                 <input type="text" id="p-diagnosis" list="dl-diagnosis" dir="auto" required placeholder="e.g., L4-L5 Disc Prolapse / Rt EDH" class="input-field" />
               </div>
+            </div>
+
+            <!-- Dynamic Category-Specific Clinical Score -->
+            <div id="clinical-score-container" class="hidden bg-sky-50/70 border border-sky-200/80 rounded-2xl p-3.5 space-y-2">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-sky-700 flex items-center gap-1.5">
+                <i class="fa-solid fa-stethoscope"></i> Category Clinical Score
+              </p>
+              <div id="clinical-score-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
             </div>
 
             <div>
@@ -385,6 +406,56 @@
                     <option value="Other">Other</option>
                   </select>
                 </div>
+              </div>
+            </div>
+
+            <!-- Operative Details: Urgency, Side/Approach, Complications, Implants -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Urgency</label>
+                <select id="p-urgency" class="input-field">
+                  <option value="Elective">Elective</option>
+                  <option value="Emergency">Emergency</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Side / Approach</label>
+                <select id="p-side" class="input-field">
+                  <option value="">Not Specified</option>
+                  <option value="Right">Right</option>
+                  <option value="Left">Left</option>
+                  <option value="Midline">Midline</option>
+                  <option value="Bilateral">Bilateral</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Complication (M&amp;M)</label>
+                <select id="p-complication" class="input-field">
+                  <option value="None">None</option>
+                  <option value="CSF Leak">CSF Leak</option>
+                  <option value="Superficial Infection">Superficial Infection</option>
+                  <option value="Deep Infection">Deep Infection</option>
+                  <option value="Meningitis">Meningitis</option>
+                  <option value="Post-op Hematoma">Post-op Hematoma</option>
+                  <option value="New Deficit">New Deficit</option>
+                  <option value="Hydrocephalus / Shunt Malfunction">Hydrocephalus / Shunt Malfunction</option>
+                  <option value="Re-operation">Re-operation</option>
+                  <option value="Mortality">Mortality</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Implants / Hardware (Optional)</label>
+                <input type="text" id="p-implants" dir="auto" placeholder="e.g., 4 Pedicle Screws + Cage / Programmable VP Shunt..." class="input-field" />
+              </div>
+              <div class="space-y-1.5">
+                <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 pt-1">
+                  <input type="checkbox" id="p-pending-path" class="w-4 h-4 accent-purple-600 rounded" />
+                  <span><i class="fa-solid fa-flask text-purple-600"></i> Pending Histopathology / Culture</span>
+                </label>
+                <input type="text" id="p-path-result" dir="auto" placeholder="Pathology / Culture result (when available)..." class="input-field" />
               </div>
             </div>
 
@@ -702,6 +773,7 @@
     var visibleCount = 30;
     var filterStarredOnly = false;
     var filterDraftOnly = false;
+    var filterPendingPathOnly = false;
 
     function toggleQuickFilter(type) {
       if (type === 'starred') {
@@ -710,6 +782,12 @@
         if (b) b.className = filterStarredOnly
           ? 'px-3 py-1.5 rounded-xl text-xs font-bold border border-amber-400 bg-amber-50 text-amber-800 transition flex items-center gap-1.5'
           : 'px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-amber-400 transition flex items-center gap-1.5';
+      } else if (type === 'pendingPath') {
+        filterPendingPathOnly = !filterPendingPathOnly;
+        var b3 = document.getElementById('filter-pending-path-btn');
+        if (b3) b3.className = filterPendingPathOnly
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold border border-purple-400 bg-purple-50 text-purple-800 transition flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-purple-400 transition flex items-center gap-1.5';
       } else {
         filterDraftOnly = !filterDraftOnly;
         var b2 = document.getElementById('filter-draft-btn');
@@ -743,10 +821,14 @@
 
     function getFilteredPatients(cat, mon, q, useQuickFlags) {
       var query = (q || '').toLowerCase().trim();
+      var roleFilter = (document.getElementById('role-filter') || {}).value || 'All';
       return patients.filter(function (p) {
+        if (p.isArchived) return false;
         if (useQuickFlags) {
           if (filterStarredOnly && !p.starred) return false;
           if (filterDraftOnly && !p.isDraft) return false;
+          if (filterPendingPathOnly && !p.pendingPath) return false;
+          if (roleFilter !== 'All' && p.residentRole !== roleFilter) return false;
         }
         if (cat !== 'All' && p.category !== cat) return false;
         if (mon && (!p.surgeryDate || p.surgeryDate.indexOf(mon) !== 0)) return false;
@@ -761,7 +843,64 @@
       });
     }
 
+    var CATEGORY_SCORES = {
+      'Trauma': [
+        { id: 'cs-gcs', label: 'Pre-op GCS (3–15)', placeholder: 'e.g., 13/15 (E3V4M6)' },
+        { id: 'cs-outcome', label: 'Outcome Score (GOS / mRS)', placeholder: 'e.g., GOS 5 / mRS 1' }
+      ],
+      'Spine': [
+        { id: 'cs-asia', label: 'ASIA Grade / Motor Power', placeholder: 'e.g., ASIA D / Rt L5 G3/5' },
+        { id: 'cs-sphincters', label: 'Sphincters / ODI / JOA', placeholder: 'e.g., Intact / ODI 40%' }
+      ],
+      'Vascular': [
+        { id: 'cs-hh', label: 'Hunt & Hess / WFNS', placeholder: 'e.g., H&H II / WFNS 1' },
+        { id: 'cs-mrs', label: 'mRS Score', placeholder: 'e.g., mRS 2' }
+      ],
+      'Tumor': [
+        { id: 'cs-kps', label: 'KPS (Karnofsky 0–100)', placeholder: 'e.g., KPS 80%' }
+      ],
+      'Hydrocephalus': [
+        { id: 'cs-evans', label: 'Pre-op GCS / Fontanelle', placeholder: 'e.g., GCS 14 / Tense' }
+      ]
+    };
+
+    function renderClinicalScoreFields(existingScoreText) {
+      var cEl = document.getElementById('p-category');
+      var container = document.getElementById('clinical-score-container');
+      var box = document.getElementById('clinical-score-fields');
+      if (!cEl || !container || !box) return;
+      var fields = CATEGORY_SCORES[cEl.value] || [];
+      if (!fields.length) {
+        container.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      container.classList.remove('hidden');
+      var saved = {};
+      if (existingScoreText) {
+        String(existingScoreText).split('|').forEach(function (part) {
+          var idx = part.indexOf(':');
+          if (idx > 0) saved[part.slice(0, idx).trim()] = part.slice(idx + 1).trim();
+        });
+      }
+      box.innerHTML = fields.map(function (f) {
+        var val = saved[f.label] || '';
+        return '<div><label class="block text-[11px] font-semibold text-slate-700 mb-1">' + escapeHtml(f.label) + '</label>' +
+          '<input type="text" data-score-label="' + escapeHtml(f.label) + '" value="' + escapeHtml(val) + '" dir="auto" placeholder="' + escapeHtml(f.placeholder) + '" class="input-field clinical-score-input" /></div>';
+      }).join('');
+    }
+
+    function collectClinicalScore() {
+      var parts = [];
+      document.querySelectorAll('.clinical-score-input').forEach(function (el) {
+        var v = el.value.trim();
+        if (v) parts.push(el.getAttribute('data-score-label') + ': ' + v);
+      });
+      return parts.join(' | ');
+    }
+
     function renderQuickTemplates() {
+      renderClinicalScoreFields();
       var cEl = document.getElementById('p-category');
       var box = document.getElementById('quick-templates-container');
       if (!cEl || !box) return;
@@ -1266,6 +1405,8 @@
       var mon = document.getElementById('month-filter').value || '';
       var list = document.getElementById('patients-list');
       var filtered = getFilteredPatients(cat, mon, q, true);
+      var badgeEl = document.getElementById('visible-count-badge');
+      if (badgeEl) badgeEl.textContent = 'Showing ' + filtered.length + ' case' + (filtered.length === 1 ? '' : 's');
       if (!filtered.length) {
         list.innerHTML = '<div class="col-span-full bg-white rounded-3xl p-10 text-center border border-dashed border-slate-300 shadow-soft"><i class="fa-solid fa-folder-open text-4xl text-slate-300 mb-3"></i><p class="text-sm font-semibold text-slate-600">No cases found</p><p class="text-xs text-slate-400 mt-1">Tap "Add Case" below to register a new patient.</p></div>';
         return;
@@ -1283,6 +1424,7 @@
                 '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-medical-50 text-medical-700 border border-medical-200/70">' + escapeHtml(p.category) + '</span>' +
                 (p.residentRole ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">' + escapeHtml(p.residentRole) + '</span>' : '') +
                 (p.isDraft ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">Draft</span>' : '') +
+                (p.pendingPath ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700"><i class="fa-solid fa-flask"></i> Path</span>' : '') +
               '</div>' +
               '<div class="flex items-center gap-1.5 shrink-0">' +
                 '<button type="button" onclick="toggleStar(\'' + safeId + '\', event)" title="Starred / Teaching Case" class="text-sm ' + (p.starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400') + '"><i class="fa-solid fa-star"></i></button>' +
@@ -1365,18 +1507,23 @@
             '<p class="text-xs text-slate-500 flex flex-wrap items-center gap-1.5">' + escapeHtml(p.age) + ' yrs • ' + escapeHtml(p.sex) + ' • Phone: ' + escapeHtml(p.phone1) + (p.phone2 ? ' / ' + escapeHtml(p.phone2) : '') + (p.phone1 ? ' <a href="' + waLink(p.phone1, p.name, '', '') + '" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[10px] transition"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>' : '') + '</p></div>' +
             '<div class="flex items-center gap-1.5 shrink-0">' +
               '<button type="button" onclick="editCase(\'' + escapeHtml(p.id) + '\')" class="text-xs font-semibold text-medical-700 bg-medical-50 hover:bg-medical-100 px-2.5 py-1.5 rounded-xl border border-medical-200 transition"><i class="fa-solid fa-pen mr-1"></i>Edit</button>' +
-              '<button type="button" onclick="deleteCase(\'' + escapeHtml(p.id) + '\')" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-xl transition"><i class="fa-solid fa-trash-can mr-1"></i>Delete</button>' +
+              '<button type="button" onclick="deleteCase(\'' + escapeHtml(p.id) + '\')" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-xl transition"><i class="fa-solid fa-box-archive mr-1"></i>Archive</button>' +
             '</div>' +
           '</div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">' +
             '<div class="space-y-1.5"><p class="font-bold uppercase tracking-wider text-slate-400 text-[10px]">Pre-op Info</p>' +
             '<p dir="auto"><strong>Diagnosis:</strong> ' + escapeHtml(p.diagnosis) + '</p>' +
             (p.pmsh ? '<p dir="auto"><strong>Past Med/Surg Hx:</strong> ' + escapeHtml(p.pmsh) + '</p>' : '') +
+            (p.clinicalScore ? '<p dir="auto"><strong>Clinical Score:</strong> ' + escapeHtml(p.clinicalScore) + '</p>' : '') +
             '<p dir="auto"><strong>Status:</strong> ' + escapeHtml(p.preopStatus || 'N/A') + '</p>' + preImgHtml + '</div>' +
             '<div class="space-y-1.5"><p class="font-bold uppercase tracking-wider text-slate-400 text-[10px]">Operative &amp; Direct Post-op</p>' +
             '<p><strong>Surgery Date:</strong> ' + escapeHtml(p.surgeryDate) + '</p>' +
             '<p dir="auto"><strong>Procedure:</strong> ' + escapeHtml(p.procedure) + '</p>' +
             '<p dir="auto"><strong>Surgeon:</strong> ' + escapeHtml(p.surgeon || 'N/A') + '</p>' +
+            '<p><strong>Urgency / Side:</strong> ' + escapeHtml(p.urgency || 'Elective') + (p.side ? ' • ' + escapeHtml(p.side) : '') + '</p>' +
+            (p.complication && p.complication !== 'None' ? '<p class="text-rose-700"><strong>Complication:</strong> ' + escapeHtml(p.complication) + '</p>' : '') +
+            (p.implants ? '<p dir="auto"><strong>Implants:</strong> ' + escapeHtml(p.implants) + '</p>' : '') +
+            (p.pendingPath || p.pathResult ? '<p dir="auto"><strong>Pathology/Culture:</strong> ' + (p.pendingPath ? '<span class="text-purple-700 font-bold">Pending</span> ' : '') + escapeHtml(p.pathResult || '') + '</p>' : '') +
             '<p><strong>Status / Wound:</strong> ' + escapeHtml(p.postopStatus) + ' • ' + escapeHtml(p.postopWound) + '</p>' +
             '<p dir="auto"><strong>Recorded By:</strong> ' + escapeHtml(p.recordedBy || 'N/A') + '</p>' + postImgHtml + '</div>' +
           '</div>' +
@@ -1429,6 +1576,13 @@
       document.getElementById('p-postop-pain').value = p.postopPainDrugs || '';
       document.getElementById('p-outward-drugs').value = p.outwardDrugs || p.postopMeds || '';
       document.getElementById('p-resident-role').value = p.residentRole || 'Observed';
+      document.getElementById('p-urgency').value = p.urgency || 'Elective';
+      document.getElementById('p-side').value = p.side || '';
+      document.getElementById('p-complication').value = p.complication || 'None';
+      document.getElementById('p-implants').value = p.implants || '';
+      document.getElementById('p-pending-path').checked = !!p.pendingPath;
+      document.getElementById('p-path-result').value = p.pathResult || '';
+      renderClinicalScoreFields(p.clinicalScore || '');
       document.getElementById('p-starred').checked = !!p.starred;
       document.getElementById('p-is-draft').checked = !!p.isDraft;
 
@@ -1440,13 +1594,15 @@
     }
 
     function deleteCase(id) {
-      showConfirm('Delete Case?', 'Are you sure you want to delete this case from ALL devices and Google Sheets?', function () {
-        patients = patients.filter(function (p) { return p.id !== id; });
+      showConfirm('Archive Case?', 'This case will be hidden from the main list but kept safely in Google Sheets (Soft Delete).', function () {
+        var p = patients.find(function (x) { return x.id === id; });
+        if (!p) return;
+        p.isArchived = true;
         saveData();
         closeCaseDetailModal();
         renderPatients();
-        showToast('Deleting case from Cloud...', 'info');
-        pushToGoogleSheet('deleteCase', { Patient_ID: id });
+        showToast('Case archived safely.', 'info');
+        pushToGoogleSheet('updateCase', prepareCaseForSheet(p));
       });
     }
 
@@ -1463,7 +1619,7 @@
       }
     }
 
-    function saveCase(e) {
+    function saveCase(e, skipDupCheck) {
       e.preventDefault();
       if (isUploading) return;
       var editId = document.getElementById('edit-mode-id').value.trim();
@@ -1476,6 +1632,17 @@
 
       if (!editId && /['"<>\\]/.test(idVal)) { showToast('Patient ID cannot contain quotes or < > \\', 'error'); return; }
 
+      var phone1Val = document.getElementById('p-phone1').value.trim();
+      if (!editId && !skipDupCheck && phone1Val) {
+        var dup = patients.find(function (p) { return !p.isArchived && String(p.phone1 || '').trim() === phone1Val; });
+        if (dup) {
+          showConfirm('Duplicate Phone Number', 'This phone (' + phone1Val + ') is already registered under "' + dup.name + '" (' + dup.id + '). Add a new case anyway?', function () {
+            saveCase(e, true);
+          });
+          return;
+        }
+      }
+
       var existing = editId ? patients.find(function (p) { return p.id === editId; }) : null;
       var caseObj = {
         id: idVal,
@@ -1487,6 +1654,14 @@
         category: document.getElementById('p-category').value,
         diagnosis: document.getElementById('p-diagnosis').value.trim(),
         pmsh: document.getElementById('p-pmsh').value.trim(),
+        clinicalScore: collectClinicalScore(),
+        urgency: document.getElementById('p-urgency').value,
+        side: document.getElementById('p-side').value,
+        complication: document.getElementById('p-complication').value,
+        implants: document.getElementById('p-implants').value.trim(),
+        pendingPath: document.getElementById('p-pending-path').checked,
+        pathResult: document.getElementById('p-path-result').value.trim(),
+        isArchived: existing ? !!existing.isArchived : false,
         preopStatus: document.getElementById('p-preop-status').value.trim(),
         preopImages: tempImages.preop.slice(),
         surgeryDate: document.getElementById('p-surgery-date').value,
@@ -1632,11 +1807,11 @@
       var mon = document.getElementById('export-month').value || '';
       var filtered = getFilteredPatients(cat, mon, '', false);
       if (!filtered.length) { showToast('No matching cases to export!', 'error'); return; }
-      var headers = ['Patient_ID','Name','Age','Sex','Phone_1','Phone_2','Category','Diagnosis','Past_Medical_Surgical_History','Preop_Status','Preop_Image_URLs','Surgery_Date','Procedure','Surgeon','Recorded_By','Resident_Role','Starred','Is_Draft','Direct_Postop_Status','Direct_Postop_Wound','Direct_Postop_Exam','Preop_Antibiotics','Immediate_Postop_Pain_Drugs','Outward_Drugs','Direct_Postop_Image_URLs','2W_Date','2W_Wound','2W_Clinical','2W_Notes','2W_By','3M_Date','3M_Wound','3M_Clinical','3M_Notes','3M_By','6M_Date','6M_Wound','6M_Clinical','6M_Notes','6M_By'];
+      var headers = ['Patient_ID','Name','Age','Sex','Phone_1','Phone_2','Category','Diagnosis','Past_Medical_Surgical_History','Clinical_Score','Urgency','Side_Approach','Complication','Implants','Pending_Pathology','Pathology_Result','Preop_Status','Preop_Image_URLs','Surgery_Date','Procedure','Surgeon','Recorded_By','Resident_Role','Starred','Is_Draft','Direct_Postop_Status','Direct_Postop_Wound','Direct_Postop_Exam','Preop_Antibiotics','Immediate_Postop_Pain_Drugs','Outward_Drugs','Direct_Postop_Image_URLs','2W_Date','2W_Wound','2W_Clinical','2W_Notes','2W_By','3M_Date','3M_Wound','3M_Clinical','3M_Notes','3M_By','6M_Date','6M_Wound','6M_Clinical','6M_Notes','6M_By'];
       var rows = filtered.map(function (p) {
         var fu = {}; (p.followUps || []).forEach(function (f) { fu[f.stage] = f; });
         var f2 = fu['2 Weeks'] || {}, f3 = fu['3 Months'] || {}, f6 = fu['6 Months'] || {};
-        return [p.id,p.name,p.age,p.sex,p.phone1,p.phone2,p.category,p.diagnosis,p.pmsh || '',p.preopStatus,parseImageList(p.preopImages).join(' | '),p.surgeryDate,p.procedure,p.surgeon,p.recordedBy,p.residentRole || '',p.starred ? 'Yes' : '',p.isDraft ? 'Yes' : '',p.postopStatus,p.postopWound,p.postopExam,p.preopAntibiotics,p.postopPainDrugs,p.outwardDrugs,parseImageList(p.postopImages).join(' | '),f2.date,f2.wound,f2.clinicalStatus,f2.notes,f2.recordedBy,f3.date,f3.wound,f3.clinicalStatus,f3.notes,f3.recordedBy,f6.date,f6.wound,f6.clinicalStatus,f6.notes,f6.recordedBy].map(escapeCSV).join(',');
+        return [p.id,p.name,p.age,p.sex,p.phone1,p.phone2,p.category,p.diagnosis,p.pmsh || '',p.clinicalScore || '',p.urgency || '',p.side || '',p.complication || '',p.implants || '',p.pendingPath ? 'Yes' : '',p.pathResult || '',p.preopStatus,parseImageList(p.preopImages).join(' | '),p.surgeryDate,p.procedure,p.surgeon,p.recordedBy,p.residentRole || '',p.starred ? 'Yes' : '',p.isDraft ? 'Yes' : '',p.postopStatus,p.postopWound,p.postopExam,p.preopAntibiotics,p.postopPainDrugs,p.outwardDrugs,parseImageList(p.postopImages).join(' | '),f2.date,f2.wound,f2.clinicalStatus,f2.notes,f2.recordedBy,f3.date,f3.wound,f3.clinicalStatus,f3.notes,f3.recordedBy,f6.date,f6.wound,f6.clinicalStatus,f6.notes,f6.recordedBy].map(escapeCSV).join(',');
       });
       var csvContent = '\uFEFF' + [headers.map(escapeCSV).join(',')].concat(rows).join('\r\n');
       var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1697,7 +1872,11 @@
     function prepareCaseForSheet(c) {
       return {
         Patient_ID: c.id, Name: c.name, Age: c.age, Sex: c.sex, Phone_1: c.phone1, Phone_2: c.phone2,
-        Category: c.category, Diagnosis: c.diagnosis, Past_Medical_Surgical_History: c.pmsh || '', Preop_Status: c.preopStatus,
+        Category: c.category, Diagnosis: c.diagnosis, Past_Medical_Surgical_History: c.pmsh || '',
+        Clinical_Score: c.clinicalScore || '', Urgency: c.urgency || 'Elective', Side_Approach: c.side || '',
+        Complication: c.complication || 'None', Implants: c.implants || '',
+        Pending_Pathology: c.pendingPath ? 'Yes' : '', Pathology_Result: c.pathResult || '',
+        Is_Archived: c.isArchived ? 'Yes' : '', Preop_Status: c.preopStatus,
         Preop_Images: c.preopImages || [],
         Surgery_Date: c.surgeryDate, Procedure: c.procedure, Surgeon: c.surgeon, Recorded_By: c.recordedBy, Resident_Role: c.residentRole || '', Starred: c.starred ? 'Yes' : '', Is_Draft: c.isDraft ? 'Yes' : '',
         Direct_Postop_Status: c.postopStatus, Direct_Postop_Wound: c.postopWound,
@@ -1786,7 +1965,13 @@
       return {
         id: String(rp.Patient_ID), name: String(rp.Name || ''), age: Number(rp.Age || 0), sex: rp.Sex || 'Male',
         phone1: String(rp.Phone_1 || ''), phone2: String(rp.Phone_2 || ''), category: rp.Category || 'Trauma',
-        diagnosis: String(rp.Diagnosis || ''), pmsh: String(getFieldFlexible(rp, ['Past_Medical_Surgical_History', 'PMSH', 'Past_History', 'Medical_Surgical_History']) || ''), preopStatus: String(rp.Preop_Status || ''),
+        diagnosis: String(rp.Diagnosis || ''), pmsh: String(getFieldFlexible(rp, ['Past_Medical_Surgical_History', 'PMSH', 'Past_History', 'Medical_Surgical_History']) || ''),
+        clinicalScore: String(rp.Clinical_Score || ''), urgency: String(rp.Urgency || 'Elective'), side: String(rp.Side_Approach || ''),
+        complication: String(rp.Complication || 'None'), implants: String(rp.Implants || ''),
+        pendingPath: String(rp.Pending_Pathology || '').toLowerCase() === 'yes' || rp.Pending_Pathology === true,
+        pathResult: String(rp.Pathology_Result || ''),
+        isArchived: String(rp.Is_Archived || '').toLowerCase() === 'yes' || rp.Is_Archived === true,
+        preopStatus: String(rp.Preop_Status || ''),
         preopImages: parseImageList(getFieldFlexible(rp, ['Preop_Images', 'Preop_Image', 'Pre_op_Images', 'Pre_Op_Image', 'PreopImageURLs'])),
         surgeryDate: rp.Surgery_Date ? String(rp.Surgery_Date).split('T')[0] : '',
         procedure: String(rp.Procedure || ''), surgeon: String(rp.Surgeon || ''), recordedBy: String(rp.Recorded_By || ''), residentRole: String(rp.Resident_Role || ''), starred: String(rp.Starred || '').toLowerCase() === 'yes' || rp.Starred === true, isDraft: String(rp.Is_Draft || '').toLowerCase() === 'yes' || rp.Is_Draft === true,
