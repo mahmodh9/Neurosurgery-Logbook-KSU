@@ -1,6 +1,6 @@
 // Offline support: the app shell and libraries are cached on the device.
-const CACHE = 'kfs-v11';
-const SHELL = ['./', './index.html', './manifest.json', './icon.png'];
+const CACHE = 'kfs-v12';
+const SHELL = ['./', './index.html', './manifest.json', './icon.png', './icon-192.png'];
 const FA = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/';
 const LIBS = [
   'https://cdn.tailwindcss.com',

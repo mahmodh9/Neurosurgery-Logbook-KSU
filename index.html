@@ -119,7 +119,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-[15px] md:text-lg leading-tight tracking-tight truncate">KFS Neurosurgery</h1>
-            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v11</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v12</span>
           </div>
           <p class="text-[11px] text-slate-300/90 leading-tight truncate mt-0.5">Kafr El Sheikh Univ. Hospital • Logbook</p>
         </div>
@@ -183,12 +183,12 @@
       <div class="flex flex-col sm:flex-row gap-2.5">
         <div class="relative flex-1">
           <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-          <input type="text" id="search-input" dir="auto" oninput="renderPatients()"
+          <input type="text" id="search-input" dir="auto" oninput="visibleCount=30;renderPatients()"
             placeholder="Search Name (عربي/EN), ID, Diagnosis, Surgeon..."
             class="w-full pl-11 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm shadow-soft focus:outline-none focus:ring-2 focus:ring-medical-500/30 focus:border-medical-500 transition" />
         </div>
         <div class="grid grid-cols-2 sm:flex gap-2.5">
-          <select id="category-filter" onchange="renderPatients()"
+          <select id="category-filter" onchange="visibleCount=30;renderPatients()"
             class="sm:w-44 px-3.5 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-medium text-slate-700 shadow-soft focus:outline-none focus:ring-2 focus:ring-medical-500/30">
             <option value="All">All Categories</option>
             <option value="Trauma">Trauma</option>
@@ -200,7 +200,7 @@
             <option value="Infection">Infection</option>
             <option value="Peripheral Nerve">Peripheral Nerve</option>
           </select>
-          <input type="month" id="month-filter" onchange="renderPatients()" title="Filter by surgery month"
+          <input type="month" id="month-filter" onchange="visibleCount=30;renderPatients()" title="Filter by surgery month"
             class="sm:w-40 px-3 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-medium text-slate-700 shadow-soft focus:outline-none focus:ring-2 focus:ring-medical-500/30" />
         </div>
       </div>
@@ -421,10 +421,22 @@
             </p>
           </div>
         </div>
+        <!-- Monthly Analytics / M&M Quick Report -->
+        <div id="analytics-box" class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-navy-900 uppercase tracking-wider flex items-center gap-1.5">
+              <i class="fa-solid fa-chart-pie text-medical-600"></i> M&amp;M &amp; Monthly Analytics
+            </h3>
+            <span id="analytics-label" class="text-[11px] font-semibold text-slate-500">All Cases</span>
+          </div>
+          <div id="analytics-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center"></div>
+          <div id="analytics-categories" class="flex flex-wrap gap-1.5 pt-1"></div>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1.5">Category Filter</label>
-            <select id="export-category" class="input-field">
+            <select id="export-category" onchange="renderAnalytics()" class="input-field">
               <option value="All">All Categories</option>
               <option value="Trauma">Trauma</option>
               <option value="Tumor">Tumor</option>
@@ -438,7 +450,7 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1.5">Surgery Month (Optional)</label>
-            <input type="month" id="export-month" class="input-field" />
+            <input type="month" id="export-month" onchange="renderAnalytics()" class="input-field" />
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
@@ -637,6 +649,74 @@
     var isUploading = false;
     var confirmCallback = null;
     var tempImages = { preop: [], postop: [], fu: [] };
+    var visibleCount = 30;
+
+    function formatEgyptPhone(p) {
+      var d = String(p || '').replace(/\D/g, '');
+      if (d.indexOf('0') === 0) return '2' + d;
+      if (d.indexOf('20') === 0) return d;
+      return d;
+    }
+
+    function waLink(phone, name, stage, dueDate) {
+      var num = formatEgyptPhone(phone);
+      if (!num) return '';
+      var msg = stage
+        ? 'السلام عليكم، تذكير من قسم جراحة المخ والأعصاب بمستشفى جامعة كفر الشيخ بموعد متابعة (' + stage + ') للمريض/ة: ' + name + ' بتاريخ ' + dueDate + '. نتمنى لكم الشفاء العاجل.'
+        : 'السلام عليكم، نتواصل معكم من قسم جراحة المخ والأعصاب بمستشفى جامعة كفر الشيخ بخصوص المريض/ة: ' + name + '.';
+      return 'https://wa.me/' + num + '?text=' + encodeURIComponent(msg);
+    }
+
+    function loadMorePatients() {
+      visibleCount += 30;
+      renderPatients();
+    }
+
+    function renderAnalytics() {
+      var summaryEl = document.getElementById('analytics-summary');
+      var catEl = document.getElementById('analytics-categories');
+      var labelEl = document.getElementById('analytics-label');
+      if (!summaryEl || !catEl) return;
+
+      var cat = (document.getElementById('export-category') || {}).value || 'All';
+      var mon = (document.getElementById('export-month') || {}).value || '';
+      var filtered = patients.filter(function (p) {
+        var matchCat = (cat === 'All' || p.category === cat);
+        var matchMon = !mon || (p.surgeryDate && p.surgeryDate.indexOf(mon) === 0);
+        return matchCat && matchMon;
+      });
+
+      if (labelEl) labelEl.textContent = (mon || 'All Time') + ' • ' + cat;
+
+      var total = filtered.length;
+      var infections = 0;
+      var readmitted = 0;
+      var fuDone = 0;
+      var catCounts = {};
+
+      filtered.forEach(function (p) {
+        catCounts[p.category] = (catCounts[p.category] || 0) + 1;
+        var fus = p.followUps || [];
+        fuDone += fus.length;
+        var hasInf = fus.some(function (f) { return String(f.wound || '').indexOf('Infection') !== -1 || f.wound === 'CSF Leak'; }) || p.postopWound === 'CSF Leak';
+        var hasReadm = fus.some(function (f) { return f.clinicalStatus === 'Readmitted / Re-op'; });
+        if (hasInf) infections++;
+        if (hasReadm) readmitted++;
+      });
+
+      summaryEl.innerHTML =
+        '<div class="bg-white rounded-xl p-2.5 border border-slate-200/70"><p class="text-[10px] font-bold text-slate-400">Cases</p><p class="text-lg font-extrabold text-navy-900">' + total + '</p></div>' +
+        '<div class="bg-white rounded-xl p-2.5 border border-slate-200/70"><p class="text-[10px] font-bold text-slate-400">Done FU</p><p class="text-lg font-extrabold text-emerald-600">' + fuDone + '</p></div>' +
+        '<div class="bg-white rounded-xl p-2.5 border border-slate-200/70"><p class="text-[10px] font-bold text-slate-400">Inf / CSF</p><p class="text-lg font-extrabold text-rose-600">' + infections + '</p></div>' +
+        '<div class="bg-white rounded-xl p-2.5 border border-slate-200/70"><p class="text-[10px] font-bold text-slate-400">Readm / Re-op</p><p class="text-lg font-extrabold text-amber-600">' + readmitted + '</p></div>';
+
+      var cats = Object.keys(catCounts).sort(function (a, b) { return catCounts[b] - catCounts[a]; });
+      catEl.innerHTML = cats.length
+        ? cats.map(function (k) {
+            return '<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700">' + escapeHtml(k) + ': <strong class="text-navy-900">' + catCounts[k] + '</strong></span>';
+          }).join('')
+        : '<span class="text-[11px] text-slate-400">No data for current filter.</span>';
+    }
 
     function toLocalISO(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
     function dateOffset(days) { var d = new Date(); d.setDate(d.getDate() + days); return toLocalISO(d); }
@@ -957,6 +1037,7 @@
       
       if (tab === 'patients') renderPatients();
       if (tab === 'due') renderDueFollowUps();
+      if (tab === 'export') renderAnalytics();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -1025,7 +1106,11 @@
         list.innerHTML = '<div class="col-span-full bg-white rounded-3xl p-10 text-center border border-dashed border-slate-300 shadow-soft"><i class="fa-solid fa-folder-open text-4xl text-slate-300 mb-3"></i><p class="text-sm font-semibold text-slate-600">No cases found</p><p class="text-xs text-slate-400 mt-1">Tap "Add Case" below to register a new patient.</p></div>';
         return;
       }
-      list.innerHTML = filtered.map(function (p) {
+      var shown = filtered.slice(0, visibleCount);
+      var moreHtml = filtered.length > visibleCount
+        ? '<div class="col-span-full flex justify-center pt-2"><button type="button" onclick="loadMorePatients()" class="px-6 py-2.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 shadow-soft text-xs font-bold text-navy-900 transition"><i class="fa-solid fa-angles-down mr-1.5 text-medical-600"></i>عرض المزيد (' + (filtered.length - visibleCount) + ' حالة متبقية)</button></div>'
+        : '';
+      list.innerHTML = shown.map(function (p) {
         var safeId = escapeHtml(p.id);
         return '<div onclick="openCaseDetailModal(\'' + safeId + '\')" class="bg-white rounded-2xl p-4 shadow-soft border border-slate-200/80 hover:border-medical-500 hover:shadow-md transition cursor-pointer flex flex-col justify-between gap-3 active:scale-[0.99]">' +
           '<div>' +
@@ -1063,7 +1148,7 @@
             '<span class="text-[11px] font-medium text-slate-500"><i class="fa-regular fa-calendar mr-1 text-slate-400"></i>' + escapeHtml(p.surgeryDate || 'N/A') + '</span>' +
             '<div class="flex items-center gap-1">' + renderStageBadge(p, '2 Weeks', '2W') + renderStageBadge(p, '3 Months', '3M') + renderStageBadge(p, '6 Months', '6M') + '</div>' +
           '</div></div>';
-      }).join('');
+      }).join('') + moreHtml;
       hydrateImages(list);
     }
 
@@ -1106,7 +1191,7 @@
         '<div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">' +
           '<div class="flex items-start justify-between gap-2">' +
             '<div><h2 dir="auto" class="text-lg font-bold text-navy-900">' + escapeHtml(p.name) + '</h2>' +
-            '<p class="text-xs text-slate-500">' + escapeHtml(p.age) + ' yrs • ' + escapeHtml(p.sex) + ' • Phone: ' + escapeHtml(p.phone1) + (p.phone2 ? ' / ' + escapeHtml(p.phone2) : '') + '</p></div>' +
+            '<p class="text-xs text-slate-500 flex flex-wrap items-center gap-1.5">' + escapeHtml(p.age) + ' yrs • ' + escapeHtml(p.sex) + ' • Phone: ' + escapeHtml(p.phone1) + (p.phone2 ? ' / ' + escapeHtml(p.phone2) : '') + (p.phone1 ? ' <a href="' + waLink(p.phone1, p.name, '', '') + '" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[10px] transition"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>' : '') + '</p></div>' +
             '<div class="flex items-center gap-1.5 shrink-0">' +
               '<button type="button" onclick="editCase(\'' + escapeHtml(p.id) + '\')" class="text-xs font-semibold text-medical-700 bg-medical-50 hover:bg-medical-100 px-2.5 py-1.5 rounded-xl border border-medical-200 transition"><i class="fa-solid fa-pen mr-1"></i>Edit</button>' +
               '<button type="button" onclick="deleteCase(\'' + escapeHtml(p.id) + '\')" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-xl transition"><i class="fa-solid fa-trash-can mr-1"></i>Delete</button>' +
@@ -1347,9 +1432,11 @@
         html += '<div class="space-y-2.5"><h3 class="font-bold text-sm text-navy-900 flex items-center gap-2"><i class="fa-solid ' + g.icon + '"></i> ' + g.title + ' (' + list.length + ')</h3><div class="grid grid-cols-1 md:grid-cols-2 gap-3">';
         list.forEach(function (i) {
           var subText = i.status === 'completed' ? 'Completed: ' + escapeHtml(i.record.date) : 'Due: ' + i.dueDate + ' • ' + (i.diff < 0 ? Math.abs(i.diff) + 'd late' : (i.diff === 0 ? 'Today' : 'in ' + i.diff + 'd'));
+          var waHref = waLink(i.patient.phone1, i.patient.name, i.stage, i.dueDate);
+          var waBtn = waHref ? '<a href="' + waHref + '" target="_blank" rel="noopener" title="تذكير واتساب" class="shrink-0 w-9 h-9 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-600 border border-emerald-200 flex items-center justify-center transition"><i class="fa-brands fa-whatsapp text-base"></i></a>' : '';
           var actionBtn = i.status === 'completed'
             ? '<button type="button" onclick="openCaseDetailModal(\'' + escapeHtml(i.patient.id) + '\')" class="shrink-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold px-3.5 py-2 rounded-xl border border-emerald-200">View</button>'
-            : '<button type="button" onclick="openFollowUpModal(\'' + escapeHtml(i.patient.id) + '\', \'' + i.stage + '\')" class="shrink-0 bg-medical-600 hover:bg-medical-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm">Record</button>';
+            : '<div class="flex items-center gap-1.5 shrink-0">' + waBtn + '<button type="button" onclick="openFollowUpModal(\'' + escapeHtml(i.patient.id) + '\', \'' + i.stage + '\')" class="bg-medical-600 hover:bg-medical-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm">Record</button></div>';
           html += '<div class="bg-white rounded-2xl p-4 shadow-soft border border-slate-200/80 flex items-center justify-between gap-3"><div class="min-w-0 cursor-pointer" onclick="openCaseDetailModal(\'' + escapeHtml(i.patient.id) + '\')"><div class="flex items-center gap-2"><span class="text-[11px] font-bold px-2 py-0.5 rounded-full ' + g.badgeClass + '">' + i.stage + '</span><span class="text-[11px] text-slate-400 font-mono">' + escapeHtml(i.patient.id) + '</span></div><p dir="auto" class="font-bold text-sm text-navy-900 truncate mt-1">' + escapeHtml(i.patient.name) + '</p><p class="text-xs text-slate-500 mt-0.5">' + subText + '</p></div>' + actionBtn + '</div>';
         });
         html += '</div></div>';
