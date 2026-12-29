@@ -300,6 +300,11 @@
             </div>
 
             <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Past Medical &amp; Surgical History (عربي / EN)</label>
+              <textarea id="p-pmsh" dir="auto" rows="2" placeholder="e.g., DM, HTN, IHD, Anticoagulants, Previous surgeries..." class="input-field"></textarea>
+            </div>
+
+            <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pre-op Clinical Status (GCS / Motor Power / Score)</label>
               <textarea id="p-preop-status" dir="auto" rows="2" placeholder="e.g., GCS 15/15, Rt LL power G3/5, intact sphincters..." class="input-field"></textarea>
             </div>
@@ -1366,6 +1371,7 @@
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">' +
             '<div class="space-y-1.5"><p class="font-bold uppercase tracking-wider text-slate-400 text-[10px]">Pre-op Info</p>' +
             '<p dir="auto"><strong>Diagnosis:</strong> ' + escapeHtml(p.diagnosis) + '</p>' +
+            (p.pmsh ? '<p dir="auto"><strong>Past Med/Surg Hx:</strong> ' + escapeHtml(p.pmsh) + '</p>' : '') +
             '<p dir="auto"><strong>Status:</strong> ' + escapeHtml(p.preopStatus || 'N/A') + '</p>' + preImgHtml + '</div>' +
             '<div class="space-y-1.5"><p class="font-bold uppercase tracking-wider text-slate-400 text-[10px]">Operative &amp; Direct Post-op</p>' +
             '<p><strong>Surgery Date:</strong> ' + escapeHtml(p.surgeryDate) + '</p>' +
@@ -1410,6 +1416,7 @@
       document.getElementById('p-category').value = p.category || 'Trauma';
       renderQuickTemplates();
       document.getElementById('p-diagnosis').value = p.diagnosis || '';
+      document.getElementById('p-pmsh').value = p.pmsh || '';
       document.getElementById('p-preop-status').value = p.preopStatus || '';
       document.getElementById('p-surgery-date').value = p.surgeryDate || '';
       document.getElementById('p-procedure').value = p.procedure || '';
@@ -1479,6 +1486,7 @@
         phone2: document.getElementById('p-phone2').value.trim(),
         category: document.getElementById('p-category').value,
         diagnosis: document.getElementById('p-diagnosis').value.trim(),
+        pmsh: document.getElementById('p-pmsh').value.trim(),
         preopStatus: document.getElementById('p-preop-status').value.trim(),
         preopImages: tempImages.preop.slice(),
         surgeryDate: document.getElementById('p-surgery-date').value,
@@ -1624,11 +1632,11 @@
       var mon = document.getElementById('export-month').value || '';
       var filtered = getFilteredPatients(cat, mon, '', false);
       if (!filtered.length) { showToast('No matching cases to export!', 'error'); return; }
-      var headers = ['Patient_ID','Name','Age','Sex','Phone_1','Phone_2','Category','Diagnosis','Preop_Status','Preop_Image_URLs','Surgery_Date','Procedure','Surgeon','Recorded_By','Resident_Role','Starred','Is_Draft','Direct_Postop_Status','Direct_Postop_Wound','Direct_Postop_Exam','Preop_Antibiotics','Immediate_Postop_Pain_Drugs','Outward_Drugs','Direct_Postop_Image_URLs','2W_Date','2W_Wound','2W_Clinical','2W_Notes','2W_By','3M_Date','3M_Wound','3M_Clinical','3M_Notes','3M_By','6M_Date','6M_Wound','6M_Clinical','6M_Notes','6M_By'];
+      var headers = ['Patient_ID','Name','Age','Sex','Phone_1','Phone_2','Category','Diagnosis','Past_Medical_Surgical_History','Preop_Status','Preop_Image_URLs','Surgery_Date','Procedure','Surgeon','Recorded_By','Resident_Role','Starred','Is_Draft','Direct_Postop_Status','Direct_Postop_Wound','Direct_Postop_Exam','Preop_Antibiotics','Immediate_Postop_Pain_Drugs','Outward_Drugs','Direct_Postop_Image_URLs','2W_Date','2W_Wound','2W_Clinical','2W_Notes','2W_By','3M_Date','3M_Wound','3M_Clinical','3M_Notes','3M_By','6M_Date','6M_Wound','6M_Clinical','6M_Notes','6M_By'];
       var rows = filtered.map(function (p) {
         var fu = {}; (p.followUps || []).forEach(function (f) { fu[f.stage] = f; });
         var f2 = fu['2 Weeks'] || {}, f3 = fu['3 Months'] || {}, f6 = fu['6 Months'] || {};
-        return [p.id,p.name,p.age,p.sex,p.phone1,p.phone2,p.category,p.diagnosis,p.preopStatus,parseImageList(p.preopImages).join(' | '),p.surgeryDate,p.procedure,p.surgeon,p.recordedBy,p.residentRole || '',p.starred ? 'Yes' : '',p.isDraft ? 'Yes' : '',p.postopStatus,p.postopWound,p.postopExam,p.preopAntibiotics,p.postopPainDrugs,p.outwardDrugs,parseImageList(p.postopImages).join(' | '),f2.date,f2.wound,f2.clinicalStatus,f2.notes,f2.recordedBy,f3.date,f3.wound,f3.clinicalStatus,f3.notes,f3.recordedBy,f6.date,f6.wound,f6.clinicalStatus,f6.notes,f6.recordedBy].map(escapeCSV).join(',');
+        return [p.id,p.name,p.age,p.sex,p.phone1,p.phone2,p.category,p.diagnosis,p.pmsh || '',p.preopStatus,parseImageList(p.preopImages).join(' | '),p.surgeryDate,p.procedure,p.surgeon,p.recordedBy,p.residentRole || '',p.starred ? 'Yes' : '',p.isDraft ? 'Yes' : '',p.postopStatus,p.postopWound,p.postopExam,p.preopAntibiotics,p.postopPainDrugs,p.outwardDrugs,parseImageList(p.postopImages).join(' | '),f2.date,f2.wound,f2.clinicalStatus,f2.notes,f2.recordedBy,f3.date,f3.wound,f3.clinicalStatus,f3.notes,f3.recordedBy,f6.date,f6.wound,f6.clinicalStatus,f6.notes,f6.recordedBy].map(escapeCSV).join(',');
       });
       var csvContent = '\uFEFF' + [headers.map(escapeCSV).join(',')].concat(rows).join('\r\n');
       var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1689,7 +1697,7 @@
     function prepareCaseForSheet(c) {
       return {
         Patient_ID: c.id, Name: c.name, Age: c.age, Sex: c.sex, Phone_1: c.phone1, Phone_2: c.phone2,
-        Category: c.category, Diagnosis: c.diagnosis, Preop_Status: c.preopStatus,
+        Category: c.category, Diagnosis: c.diagnosis, Past_Medical_Surgical_History: c.pmsh || '', Preop_Status: c.preopStatus,
         Preop_Images: c.preopImages || [],
         Surgery_Date: c.surgeryDate, Procedure: c.procedure, Surgeon: c.surgeon, Recorded_By: c.recordedBy, Resident_Role: c.residentRole || '', Starred: c.starred ? 'Yes' : '', Is_Draft: c.isDraft ? 'Yes' : '',
         Direct_Postop_Status: c.postopStatus, Direct_Postop_Wound: c.postopWound,
@@ -1778,7 +1786,7 @@
       return {
         id: String(rp.Patient_ID), name: String(rp.Name || ''), age: Number(rp.Age || 0), sex: rp.Sex || 'Male',
         phone1: String(rp.Phone_1 || ''), phone2: String(rp.Phone_2 || ''), category: rp.Category || 'Trauma',
-        diagnosis: String(rp.Diagnosis || ''), preopStatus: String(rp.Preop_Status || ''),
+        diagnosis: String(rp.Diagnosis || ''), pmsh: String(getFieldFlexible(rp, ['Past_Medical_Surgical_History', 'PMSH', 'Past_History', 'Medical_Surgical_History']) || ''), preopStatus: String(rp.Preop_Status || ''),
         preopImages: parseImageList(getFieldFlexible(rp, ['Preop_Images', 'Preop_Image', 'Pre_op_Images', 'Pre_Op_Image', 'PreopImageURLs'])),
         surgeryDate: rp.Surgery_Date ? String(rp.Surgery_Date).split('T')[0] : '',
         procedure: String(rp.Procedure || ''), surgeon: String(rp.Surgeon || ''), recordedBy: String(rp.Recorded_By || ''), residentRole: String(rp.Resident_Role || ''), starred: String(rp.Starred || '').toLowerCase() === 'yes' || rp.Starred === true, isDraft: String(rp.Is_Draft || '').toLowerCase() === 'yes' || rp.Is_Draft === true,
