@@ -102,6 +102,15 @@
       border-color: #0ea5e9;
       box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
     }
+
+    @media print {
+      header, nav, #toast-container, #export-controls, button, .no-print { display: none !important; }
+      body, main { background: #fff !important; padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
+      #view-export { display: block !important; }
+      #print-header { display: block !important; }
+      #analytics-box { border: 1px solid #cbd5e1 !important; box-shadow: none !important; }
+    }
+    #print-header { display: none; }
   </style>
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col">
@@ -119,7 +128,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-[15px] md:text-lg leading-tight tracking-tight truncate">KFS Neurosurgery</h1>
-            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v12</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v13</span>
           </div>
           <p class="text-[11px] text-slate-300/90 leading-tight truncate mt-0.5">Kafr El Sheikh Univ. Hospital • Logbook</p>
         </div>
@@ -204,6 +213,14 @@
             class="sm:w-40 px-3 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-medium text-slate-700 shadow-soft focus:outline-none focus:ring-2 focus:ring-medical-500/30" />
         </div>
       </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="filter-starred-btn" onclick="toggleQuickFilter('starred')" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-amber-400 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-star text-amber-400"></i> Starred Only
+        </button>
+        <button type="button" id="filter-draft-btn" onclick="toggleQuickFilter('draft')" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-orange-400 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-pen-ruler text-orange-500"></i> Draft / Incomplete
+        </button>
+      </div>
 
       <div id="patients-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
     </section>
@@ -278,7 +295,7 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Exact Diagnosis *</label>
-                <input type="text" id="p-diagnosis" dir="auto" required placeholder="e.g., L4-L5 Disc Prolapse / Rt EDH" class="input-field" />
+                <input type="text" id="p-diagnosis" list="dl-diagnosis" dir="auto" required placeholder="e.g., L4-L5 Disc Prolapse / Rt EDH" class="input-field" />
               </div>
             </div>
 
@@ -313,11 +330,39 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Surgeon *</label>
-                <input type="text" id="p-surgeon" dir="auto" required placeholder="e.g., Prof. X / Dr. Y" class="input-field" />
+                <input type="text" id="p-surgeon" list="dl-surgeon" dir="auto" required placeholder="e.g., Prof. X / Dr. Y" class="input-field" />
               </div>
-              <div class="md:col-span-2">
+              <div class="md:col-span-2 space-y-2">
+                <label class="block text-xs font-semibold text-slate-700">Quick Templates</label>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="applyTemplate('Hydrocephalus','VP Shunt')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-bold transition">VP Shunt</button>
+                  <button type="button" onclick="applyTemplate('Trauma','Burr Hole Evacuation (CSDH)')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-bold transition">Burr Hole CSDH</button>
+                  <button type="button" onclick="applyTemplate('Spine','L4-L5 Discectomy')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-bold transition">L4-L5 Discectomy</button>
+                  <button type="button" onclick="applyTemplate('Spine','L4-L5 TLIF')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-bold transition">L4-L5 TLIF</button>
+                  <button type="button" onclick="applyTemplate('Trauma','Craniotomy & Evacuation of EDH')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-bold transition">Craniotomy EDH</button>
+                  <button type="button" onclick="applyTemplate('Hydrocephalus','External Ventricular Drain (EVD)')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-bold transition">EVD</button>
+                </div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Procedure *</label>
-                <input type="text" id="p-procedure" dir="auto" required placeholder="e.g., L4-L5 TLIF / Right Craniotomy & Evacuation" class="input-field" />
+                <input type="text" id="p-procedure" list="dl-procedure" dir="auto" required placeholder="e.g., L4-L5 TLIF / Right Craniotomy & Evacuation" class="input-field" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Resident Role</label>
+                <select id="p-resident-role" class="input-field">
+                  <option value="Observed">Observed</option>
+                  <option value="Assisted">Assisted</option>
+                  <option value="Performed Supervised">Performed Supervised</option>
+                  <option value="Performed Independent">Performed Independent</option>
+                </select>
+              </div>
+              <div class="flex items-end gap-4 pb-2">
+                <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                  <input type="checkbox" id="p-starred" class="w-4 h-4 accent-amber-500 rounded" />
+                  <span><i class="fa-solid fa-star text-amber-400"></i> Starred / Teaching Case</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                  <input type="checkbox" id="p-is-draft" class="w-4 h-4 accent-orange-500 rounded" />
+                  <span><i class="fa-solid fa-pen-ruler text-orange-500"></i> Save as Draft</span>
+                </label>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Recorded By (عربي / EN) *</label>
@@ -453,9 +498,16 @@
             <input type="month" id="export-month" onchange="renderAnalytics()" class="input-field" />
           </div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+        <div id="print-header" class="text-center border-b-2 border-navy-900 pb-3 mb-4">
+          <h1 class="text-xl font-extrabold text-navy-900">قسم جراحة المخ والأعصاب — مستشفى جامعة كفر الشيخ</h1>
+          <p class="text-xs text-slate-600 mt-1">KFS Neurosurgery Department • Monthly M&amp;M Analytics Report</p>
+        </div>
+        <div id="export-controls" class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 no-print">
           <button type="button" onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-5 rounded-2xl shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition text-sm">
             <i class="fa-solid fa-download"></i> Download Excel / CSV
+          </button>
+          <button type="button" onclick="window.print()" class="bg-navy-900 hover:bg-navy-800 text-white font-bold py-3.5 px-5 rounded-2xl shadow-md flex items-center justify-center gap-2 transition text-sm">
+            <i class="fa-solid fa-print"></i> Print PDF Report
           </button>
           <button type="button" onclick="confirmClearAll()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold py-3.5 px-5 rounded-2xl flex items-center justify-center gap-2 transition text-sm">
             <i class="fa-solid fa-trash-can"></i> Clear Local Cache
@@ -650,6 +702,59 @@
     var confirmCallback = null;
     var tempImages = { preop: [], postop: [], fu: [] };
     var visibleCount = 30;
+    var filterStarredOnly = false;
+    var filterDraftOnly = false;
+
+    function toggleQuickFilter(type) {
+      if (type === 'starred') {
+        filterStarredOnly = !filterStarredOnly;
+        var b = document.getElementById('filter-starred-btn');
+        if (b) b.className = filterStarredOnly
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold border border-amber-400 bg-amber-50 text-amber-800 transition flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-amber-400 transition flex items-center gap-1.5';
+      } else {
+        filterDraftOnly = !filterDraftOnly;
+        var b2 = document.getElementById('filter-draft-btn');
+        if (b2) b2.className = filterDraftOnly
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold border border-orange-400 bg-orange-50 text-orange-800 transition flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 hover:border-orange-400 transition flex items-center gap-1.5';
+      }
+      visibleCount = 30;
+      renderPatients();
+    }
+
+    function applyTemplate(category, procedure) {
+      var cEl = document.getElementById('p-category');
+      var pEl = document.getElementById('p-procedure');
+      if (cEl) cEl.value = category;
+      if (pEl) pEl.value = procedure;
+      showToast('Template applied: ' + procedure, 'info');
+    }
+
+    function toggleStar(id, ev) {
+      if (ev) ev.stopPropagation();
+      var p = patients.find(function (x) { return x.id === id; });
+      if (!p) return;
+      p.starred = !p.starred;
+      saveData();
+      renderPatients();
+      if (!document.getElementById('case-detail-modal').classList.contains('hidden') && currentPatientId === id) {
+        openCaseDetailModal(id);
+      }
+      if (isConfigured()) pushToGoogleSheet('updateCase', prepareCaseForSheet(p));
+    }
+
+    function refreshDatalists() {
+      var fill = function (id, vals) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var uniq = Array.from(new Set(vals.map(function (v) { return String(v || '').trim(); }).filter(Boolean))).slice(0, 100);
+        el.innerHTML = uniq.map(function (v) { return '<option value="' + escapeHtml(v) + '"></option>'; }).join('');
+      };
+      fill('dl-diagnosis', patients.map(function (p) { return p.diagnosis; }));
+      fill('dl-surgeon', patients.map(function (p) { return p.surgeon; }));
+      fill('dl-procedure', patients.map(function (p) { return p.procedure; }));
+    }
 
     function formatEgyptPhone(p) {
       var d = String(p || '').replace(/\D/g, '');
@@ -1067,6 +1172,7 @@
     }
 
     function updateStats() {
+      refreshDatalists();
       document.getElementById('stat-total').textContent = patients.length;
       document.getElementById('stat-fu').textContent = patients.reduce(function (s, p) { return s + (p.followUps ? p.followUps.length : 0); }, 0);
       var urgentCount = getDueItems().filter(function (i) { return i.status === 'overdue' || i.status === 'due_soon'; }).length;
@@ -1092,6 +1198,8 @@
       var mon = document.getElementById('month-filter').value || '';
       var list = document.getElementById('patients-list');
       var filtered = patients.filter(function (p) {
+        var matchStar = !filterStarredOnly || !!p.starred;
+        var matchDraft = !filterDraftOnly || !!p.isDraft;
         var matchCat = (cat === 'All' || p.category === cat);
         var matchMon = !mon || (p.surgeryDate && p.surgeryDate.indexOf(mon) === 0);
         var matchQ = !q ||
@@ -1100,7 +1208,7 @@
           String(p.diagnosis || '').toLowerCase().indexOf(q) !== -1 ||
           String(p.surgeon || '').toLowerCase().indexOf(q) !== -1 ||
           String(p.recordedBy || '').toLowerCase().indexOf(q) !== -1;
-        return matchCat && matchMon && matchQ;
+        return matchStar && matchDraft && matchCat && matchMon && matchQ;
       });
       if (!filtered.length) {
         list.innerHTML = '<div class="col-span-full bg-white rounded-3xl p-10 text-center border border-dashed border-slate-300 shadow-soft"><i class="fa-solid fa-folder-open text-4xl text-slate-300 mb-3"></i><p class="text-sm font-semibold text-slate-600">No cases found</p><p class="text-xs text-slate-400 mt-1">Tap "Add Case" below to register a new patient.</p></div>';
@@ -1115,8 +1223,15 @@
         return '<div onclick="openCaseDetailModal(\'' + safeId + '\')" class="bg-white rounded-2xl p-4 shadow-soft border border-slate-200/80 hover:border-medical-500 hover:shadow-md transition cursor-pointer flex flex-col justify-between gap-3 active:scale-[0.99]">' +
           '<div>' +
             '<div class="flex items-start justify-between gap-2">' +
-              '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-medical-50 text-medical-700 border border-medical-200/70">' + escapeHtml(p.category) + '</span>' +
-              '<span class="text-[11px] font-mono font-semibold text-slate-400">' + safeId + '</span>' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-medical-50 text-medical-700 border border-medical-200/70">' + escapeHtml(p.category) + '</span>' +
+                (p.residentRole ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">' + escapeHtml(p.residentRole) + '</span>' : '') +
+                (p.isDraft ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">Draft</span>' : '') +
+              '</div>' +
+              '<div class="flex items-center gap-1.5 shrink-0">' +
+                '<button type="button" onclick="toggleStar('' + safeId + '', event)" title="Starred / Teaching Case" class="text-sm ' + (p.starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400') + '"><i class="fa-solid fa-star"></i></button>' +
+                '<span class="text-[11px] font-mono font-semibold text-slate-400">' + safeId + '</span>' +
+              '</div>' +
             '</div>' +
             '<h3 dir="auto" class="font-bold text-navy-900 text-[15px] mt-2.5 leading-snug">' + escapeHtml(p.name) + '</h3>' +
             '<p dir="auto" class="text-xs text-slate-600 mt-1 line-clamp-2">' + escapeHtml(p.diagnosis) + '</p>' +
@@ -1254,6 +1369,9 @@
       document.getElementById('p-preop-abx').value = p.preopAntibiotics || '';
       document.getElementById('p-postop-pain').value = p.postopPainDrugs || '';
       document.getElementById('p-outward-drugs').value = p.outwardDrugs || p.postopMeds || '';
+      document.getElementById('p-resident-role').value = p.residentRole || 'Observed';
+      document.getElementById('p-starred').checked = !!p.starred;
+      document.getElementById('p-is-draft').checked = !!p.isDraft;
 
       tempImages.preop = parseImageList(p.preopImages).slice();
       tempImages.postop = parseImageList(p.postopImages).slice();
@@ -1315,6 +1433,9 @@
         procedure: document.getElementById('p-procedure').value.trim(),
         surgeon: document.getElementById('p-surgeon').value.trim(),
         recordedBy: document.getElementById('p-resident').value.trim(),
+        residentRole: document.getElementById('p-resident-role').value,
+        starred: document.getElementById('p-starred').checked,
+        isDraft: document.getElementById('p-is-draft').checked,
         postopStatus: document.getElementById('p-postop-status').value,
         postopWound: document.getElementById('p-postop-wound').value,
         postopExam: document.getElementById('p-postop-exam').value.trim(),
@@ -1454,11 +1575,11 @@
         return matchCat && matchMon;
       });
       if (!filtered.length) { showToast('No matching cases to export!', 'error'); return; }
-      var headers = ['Patient_ID','Name','Age','Sex','Phone_1','Phone_2','Category','Diagnosis','Preop_Status','Preop_Image_URLs','Surgery_Date','Procedure','Surgeon','Recorded_By','Direct_Postop_Status','Direct_Postop_Wound','Direct_Postop_Exam','Preop_Antibiotics','Immediate_Postop_Pain_Drugs','Outward_Drugs','Direct_Postop_Image_URLs','2W_Date','2W_Wound','2W_Clinical','2W_Notes','2W_By','3M_Date','3M_Wound','3M_Clinical','3M_Notes','3M_By','6M_Date','6M_Wound','6M_Clinical','6M_Notes','6M_By'];
+      var headers = ['Patient_ID','Name','Age','Sex','Phone_1','Phone_2','Category','Diagnosis','Preop_Status','Preop_Image_URLs','Surgery_Date','Procedure','Surgeon','Recorded_By','Resident_Role','Starred','Is_Draft','Direct_Postop_Status','Direct_Postop_Wound','Direct_Postop_Exam','Preop_Antibiotics','Immediate_Postop_Pain_Drugs','Outward_Drugs','Direct_Postop_Image_URLs','2W_Date','2W_Wound','2W_Clinical','2W_Notes','2W_By','3M_Date','3M_Wound','3M_Clinical','3M_Notes','3M_By','6M_Date','6M_Wound','6M_Clinical','6M_Notes','6M_By'];
       var rows = filtered.map(function (p) {
         var fu = {}; (p.followUps || []).forEach(function (f) { fu[f.stage] = f; });
         var f2 = fu['2 Weeks'] || {}, f3 = fu['3 Months'] || {}, f6 = fu['6 Months'] || {};
-        return [p.id,p.name,p.age,p.sex,p.phone1,p.phone2,p.category,p.diagnosis,p.preopStatus,parseImageList(p.preopImages).join(' | '),p.surgeryDate,p.procedure,p.surgeon,p.recordedBy,p.postopStatus,p.postopWound,p.postopExam,p.preopAntibiotics,p.postopPainDrugs,p.outwardDrugs,parseImageList(p.postopImages).join(' | '),f2.date,f2.wound,f2.clinicalStatus,f2.notes,f2.recordedBy,f3.date,f3.wound,f3.clinicalStatus,f3.notes,f3.recordedBy,f6.date,f6.wound,f6.clinicalStatus,f6.notes,f6.recordedBy].map(escapeCSV).join(',');
+        return [p.id,p.name,p.age,p.sex,p.phone1,p.phone2,p.category,p.diagnosis,p.preopStatus,parseImageList(p.preopImages).join(' | '),p.surgeryDate,p.procedure,p.surgeon,p.recordedBy,p.residentRole || '',p.starred ? 'Yes' : '',p.isDraft ? 'Yes' : '',p.postopStatus,p.postopWound,p.postopExam,p.preopAntibiotics,p.postopPainDrugs,p.outwardDrugs,parseImageList(p.postopImages).join(' | '),f2.date,f2.wound,f2.clinicalStatus,f2.notes,f2.recordedBy,f3.date,f3.wound,f3.clinicalStatus,f3.notes,f3.recordedBy,f6.date,f6.wound,f6.clinicalStatus,f6.notes,f6.recordedBy].map(escapeCSV).join(',');
       });
       var csvContent = '\uFEFF' + [headers.map(escapeCSV).join(',')].concat(rows).join('\r\n');
       var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1521,7 +1642,7 @@
         Patient_ID: c.id, Name: c.name, Age: c.age, Sex: c.sex, Phone_1: c.phone1, Phone_2: c.phone2,
         Category: c.category, Diagnosis: c.diagnosis, Preop_Status: c.preopStatus,
         Preop_Images: c.preopImages || [],
-        Surgery_Date: c.surgeryDate, Procedure: c.procedure, Surgeon: c.surgeon, Recorded_By: c.recordedBy,
+        Surgery_Date: c.surgeryDate, Procedure: c.procedure, Surgeon: c.surgeon, Recorded_By: c.recordedBy, Resident_Role: c.residentRole || '', Starred: c.starred ? 'Yes' : '', Is_Draft: c.isDraft ? 'Yes' : '',
         Direct_Postop_Status: c.postopStatus, Direct_Postop_Wound: c.postopWound,
         Direct_Postop_Exam: c.postopExam, Preop_Antibiotics: c.preopAntibiotics || '',
         Immediate_Postop_Pain_Drugs: c.postopPainDrugs || '',
@@ -1611,7 +1732,7 @@
         diagnosis: String(rp.Diagnosis || ''), preopStatus: String(rp.Preop_Status || ''),
         preopImages: parseImageList(getFieldFlexible(rp, ['Preop_Images', 'Preop_Image', 'Pre_op_Images', 'Pre_Op_Image', 'PreopImageURLs'])),
         surgeryDate: rp.Surgery_Date ? String(rp.Surgery_Date).split('T')[0] : '',
-        procedure: String(rp.Procedure || ''), surgeon: String(rp.Surgeon || ''), recordedBy: String(rp.Recorded_By || ''),
+        procedure: String(rp.Procedure || ''), surgeon: String(rp.Surgeon || ''), recordedBy: String(rp.Recorded_By || ''), residentRole: String(rp.Resident_Role || ''), starred: String(rp.Starred || '').toLowerCase() === 'yes' || rp.Starred === true, isDraft: String(rp.Is_Draft || '').toLowerCase() === 'yes' || rp.Is_Draft === true,
         postopStatus: rp.Direct_Postop_Status || 'Improved', postopWound: rp.Direct_Postop_Wound || 'Dry / Clean',
         postopExam: String(rp.Direct_Postop_Exam || ''), preopAntibiotics: String(rp.Preop_Antibiotics || ''),
         postopPainDrugs: String(rp.Immediate_Postop_Pain_Drugs || ''), outwardDrugs: String(rp.Outward_Drugs || ''),
@@ -1691,5 +1812,8 @@
       document.addEventListener('visibilitychange', function () { autoSync(60000); });
     });
   </script>
+  <datalist id="dl-diagnosis"></datalist>
+  <datalist id="dl-surgeon"></datalist>
+  <datalist id="dl-procedure"></datalist>
 </body>
 </html>

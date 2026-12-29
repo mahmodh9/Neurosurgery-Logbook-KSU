@@ -1,5 +1,5 @@
 // Offline support: the app shell and libraries are cached on the device.
-const CACHE = 'kfs-v12';
+const CACHE = 'kfs-v13';
 const SHELL = ['./', './index.html', './manifest.json', './icon.png', './icon-192.png'];
 const FA = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/';
 const LIBS = [
@@ -27,7 +27,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const own = url.origin === self.location.origin;
-  if (!own && !HOSTS.includes(url.hostname)) return; // patient data is never cached here
+  if (!own && !HOSTS.includes(url.hostname)) return;
 
   const fromNet = () => fetch(req).then((res) => {
     if (res.ok || res.type === 'opaque') {
@@ -38,7 +38,6 @@ self.addEventListener('fetch', (e) => {
   });
   const cached = () => caches.match(req, { ignoreSearch: own }).then((r) => r || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
 
-  // App files: newest first, cache when offline. Libraries: cache first.
   e.respondWith(own
     ? fromNet().catch(() => cached().then((r) => r || Response.error()))
     : cached().then((r) => r || fromNet()));
