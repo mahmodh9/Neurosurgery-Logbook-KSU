@@ -119,7 +119,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h1 class="font-bold text-[15px] md:text-lg leading-tight tracking-tight truncate">KFS Neurosurgery</h1>
-            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v10</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30 shrink-0">v11</span>
           </div>
           <p class="text-[11px] text-slate-300/90 leading-tight truncate mt-0.5">Kafr El Sheikh Univ. Hospital • Logbook</p>
         </div>
@@ -571,7 +571,7 @@
           <i class="fa-solid fa-cloud-arrow-up text-sky-400 text-lg"></i>
           <div>
             <h3 class="font-bold text-base">Google Sheets &amp; Drive Sync</h3>
-            <p class="text-[11px] text-slate-300">Auto-Sync every 30s • Sheet is Source of Truth</p>
+            <p class="text-[11px] text-slate-300">Auto-Sync every 5 min • Sheet is Source of Truth</p>
           </div>
         </div>
         <button type="button" onclick="closeSyncModal()" class="text-slate-300 hover:text-white text-2xl w-9 h-9 flex items-center justify-center rounded-xl hover:bg-white/10">×</button>
@@ -589,6 +589,7 @@
             <i class="fa-solid fa-rotate"></i> Sync Now
           </button>
         </div>
+        <div id="failed-list" class="space-y-2 max-h-48 overflow-y-auto"></div>
         <div class="space-y-2">
           <label class="block text-xs font-semibold text-slate-700">كلمة سر القسم</label>
           <div class="relative">
@@ -731,13 +732,60 @@
       return idb('readwrite', function (st) { return st.put(outbox, 'q'); })
         .catch(function () { showToast('Could not store pending changes. Keep the app open until synced.', 'error'); });
     }
+    var failedOps = [];
+    var rebased = {};
+    var editBaseVersion = '';
+    var lastSync = 0;
     function loadOutbox() {
-      return idb('readonly', function (st) { return st.get('q'); }).catch(function () { return []; }).then(function (q) {
+      var get = function (k) { return idb('readonly', function (st) { return st.get(k); }).catch(function () { return []; }); };
+      return Promise.all([get('q'), get('failed')]).then(function (r) {
         var old = [];
         try { old = JSON.parse(localStorage.getItem(OLD_QUEUE_KEY) || '[]'); } catch (e) {}
-        outbox = old.concat(q || [], outbox);
+        outbox = old.concat(r[0] || [], outbox);
+        failedOps = (r[1] || []).concat(failedOps);
+        renderFailed();
         if (old.length) return saveOutbox().then(function () { localStorage.removeItem(OLD_QUEUE_KEY); });
       });
+    }
+    function saveFailed() {
+      return idb('readwrite', function (st) { return st.put(failedOps, 'failed'); })
+        .catch(function () { showToast('Could not store failed changes. Keep the app open.', 'error'); });
+    }
+    // A failed change is set aside with later changes to the same case, so the others keep uploading.
+    function setAside(item, err) {
+      var pid = item.data.Patient_ID;
+      var from = outbox.indexOf(item);
+      var moved = outbox.filter(function (x, i) { return i >= from && x.data.Patient_ID === pid; });
+      moved.forEach(function (x) { x.error = err.message; x.conflict = err.status === 'conflict'; });
+      outbox = outbox.filter(function (x) { return moved.indexOf(x) === -1; });
+      failedOps = failedOps.concat(moved);
+      renderFailed();
+      showToast('Upload problem for ' + pid + ': ' + err.message + '. Open the cloud button.', 'error');
+      return saveFailed().then(saveOutbox);
+    }
+    function renderFailed() {
+      var box = document.getElementById('failed-list');
+      box.innerHTML = failedOps.map(function (x, i) {
+        var btn = function (label, what) { return '<button type="button" class="px-3 py-1.5 rounded-lg bg-white border text-xs font-semibold" onclick="resolveFailed(' + i + ',\'' + what + '\')">' + label + '</button>'; };
+        return '<div class="p-3 rounded-xl bg-rose-50 text-xs space-y-2"><div><b>' + escapeHtml(x.data.Patient_ID) + '</b> (' + x.action + '): ' + escapeHtml(x.error) + '</div><div class="flex gap-2">' +
+          (x.conflict ? btn('Overwrite with mine', 'force') : btn('Retry', 'retry')) + btn('Discard mine', 'discard') + '</div></div>';
+      }).join('');
+    }
+    function resolveFailed(i, what) {
+      var item = failedOps[i];
+      if (!item) return;
+      var run = function () {
+        failedOps.splice(failedOps.indexOf(item), 1);
+        if (what !== 'discard') {
+          if (what === 'force') item.data.Force = true;
+          delete item.error; delete item.conflict; item.tries = 0;
+          outbox.push(item);
+        }
+        renderFailed();
+        saveOutbox().then(saveFailed).then(function () { syncFromGoogleSheet(true); });
+      };
+      if (what === 'retry') run();
+      else showConfirm(what === 'force' ? 'Overwrite?' : 'Discard?', what === 'force' ? 'Your version will replace the one edited on the other device.' : 'This unsaved change will be lost.', run);
     }
 
     function stripImagesForFallback(list) {
@@ -801,7 +849,7 @@
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
           cb(canvas.toDataURL('image/jpeg', quality));
         };
-        img.onerror = function () { cb(e.target.result); };
+        img.onerror = function () { showToast('Unsupported image (' + file.name + '). Use JPG or PNG.', 'error'); };
         img.src = e.target.result;
       };
       reader.readAsDataURL(file);
@@ -1098,6 +1146,7 @@
       if (!p) return;
       closeCaseDetailModal();
       document.getElementById('edit-mode-id').value = p.id;
+      editBaseVersion = p.version || '';
       document.getElementById('form-title').textContent = 'Edit Case: ' + p.id;
       document.getElementById('save-case-btn').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Update Case';
       document.getElementById('p-id').value = p.id;
@@ -1193,7 +1242,8 @@
           document.getElementById('p-outward-drugs').value.trim() ? 'Outward: ' + document.getElementById('p-outward-drugs').value.trim() : ''
         ].filter(Boolean).join(' | '),
         postopImages: tempImages.postop.slice(),
-        followUps: existing ? (existing.followUps || []) : []
+        followUps: existing ? (existing.followUps || []) : [],
+        version: editId ? editBaseVersion : ''
       };
 
       isUploading = true;
@@ -1369,11 +1419,11 @@
       showToast('Saved. Syncing...', 'info'); syncFromGoogleSheet(true);
     }
     function clearGSheetUrl() {
-      var msg = outbox.length ? outbox.length + ' change(s) not uploaded yet will be LOST. Continue?' : 'Remove the key and all cases from this device?';
+      var msg = outbox.length + failedOps.length ? (outbox.length + failedOps.length) + ' change(s) not uploaded yet will be LOST. Continue?' : 'Remove the key and all cases from this device?';
       showConfirm('Disconnect?', msg, function () {
         localStorage.removeItem(GSHEET_URL_KEY); localStorage.removeItem(ACCESS_KEY);
         ['kfs_neurosurgery_logbook_v3', 'kfs_neurosurgery_logbook_v2'].forEach(function (k) { localStorage.removeItem(k); });
-        outbox = []; saveOutbox(); patients = []; imageCache = {}; saveData(); renderPatients();
+        outbox = []; saveOutbox(); failedOps = []; saveFailed(); renderFailed(); patients = []; imageCache = {}; saveData(); renderPatients();
         document.getElementById('gsheet-url-input').value = ''; document.getElementById('access-key-input').value = '';
         setSyncStatus('local'); showToast('Disconnected.', 'info');
       });
@@ -1390,7 +1440,8 @@
         Immediate_Postop_Pain_Drugs: c.postopPainDrugs || '',
         Outward_Drugs: c.outwardDrugs || '',
         Postop_Medications: c.postopMeds || '',
-        Direct_Postop_Images: c.postopImages || []
+        Direct_Postop_Images: c.postopImages || [],
+        Base_Version: c.version || ''
       };
     }
 
@@ -1424,28 +1475,42 @@
       if (!outbox.length || !isConfigured()) return Promise.resolve();
       var item = outbox[0];
       setSyncStatus('syncing');
-      flushing = apiCall(item.action, item.data).then(function () {
+      flushing = apiCall(item.action, item.data).then(function (r) {
         outbox = outbox.filter(function (x) { return x !== item; });
+        if (r.version && item.action !== 'addFollowUp') applyVersion(item, r.version);
         return saveOutbox().then(function () { flushing = null; return flushSheetQueue(); });
       }, function (err) {
-        flushing = null;
-        setSyncStatus('error', err.message);
-        if (err.status === 'rejected') {
-          showConfirm('Upload rejected', err.message + '. Discard this change? (Cancel keeps it pending.)', function () {
-            outbox = outbox.filter(function (x) { return x !== item; });
-            saveOutbox().then(function () { syncFromGoogleSheet(false); });
-          });
+        // Network or password problem: keep everything and try again later.
+        var permanent = err.status === 'rejected' || err.status === 'conflict';
+        if (err.status === 'error') { item.tries = (item.tries || 0) + 1; permanent = item.tries >= 3; }
+        if (!permanent) {
+          flushing = null;
+          setSyncStatus('error', err.message);
+          return saveOutbox().then(function () { throw err; });
         }
-        throw err;
+        return setAside(item, err).then(function () { flushing = null; return flushSheetQueue(); });
       });
       return flushing;
     }
 
+    // Later edits made on this device build on the version the server just returned.
+    function applyVersion(item, version) {
+      var pid = item.data.Patient_ID, base = item.data.Base_Version || '';
+      rebased[pid + '|' + base] = version;
+      outbox.forEach(function (x) { if (x.action === 'updateCase' && x.data.Patient_ID === pid) x.data.Base_Version = version; });
+      patients.forEach(function (p) { if (p.id === pid) p.version = version; });
+      saveData();
+    }
+
     function pushToGoogleSheet(action, data, onDone) {
       var item = { id: Date.now() + '_' + Math.random().toString(36).slice(2, 7), action: action, data: data };
+      data.Op_ID = item.id;
+      if (action === 'updateCase') {
+        while (rebased[data.Patient_ID + '|' + data.Base_Version]) data.Base_Version = rebased[data.Patient_ID + '|' + data.Base_Version];
+      }
       outbox.push(item);
       saveOutbox().then(flushSheetQueue).catch(function () {}).then(function () {
-        var uploaded = outbox.indexOf(item) === -1;
+        var uploaded = outbox.indexOf(item) === -1 && failedOps.indexOf(item) === -1;
         if (uploaded) setSyncStatus('synced');
         if (onDone) onDone(uploaded);
         if (uploaded) syncFromGoogleSheet(false);
@@ -1465,6 +1530,7 @@
         postopPainDrugs: String(rp.Immediate_Postop_Pain_Drugs || ''), outwardDrugs: String(rp.Outward_Drugs || ''),
         postopMeds: String(rp.Postop_Medications || ''),
         postopImages: parseImageList(getFieldFlexible(rp, ['Direct_Postop_Images', 'Direct_Postop_Image', 'Postop_Images', 'Postop_Image', 'Post_Op_Images', 'Post_Op_Image', 'DirectPostopImages'])),
+        version: String(rp.Version || rp.Base_Version || ''),
         followUps: []
       };
     }
@@ -1484,7 +1550,7 @@
       var map = {};
       (payload.patients || []).forEach(function (rp) { if (rp.Patient_ID) map[rp.Patient_ID] = caseFromRow(rp); });
       (payload.followUps || []).forEach(function (rf) { if (map[rf.Patient_ID]) addFollowUpTo(map[rf.Patient_ID], fuFromRow(rf)); });
-      outbox.forEach(function (item) {
+      failedOps.filter(function (x) { return x.action === 'addCase'; }).concat(outbox).forEach(function (item) {
         var d = item.data, id = d.Patient_ID;
         if (item.action === 'deleteCase') delete map[id];
         else if (item.action === 'addFollowUp') { if (map[id]) addFollowUpTo(map[id], fuFromRow(d)); }
@@ -1499,6 +1565,7 @@
         setSyncStatus('syncing');
         return apiCall('getAll', {});
       }).then(function (payload) {
+        lastSync = Date.now();
         var map = mergeRemote(payload);
         patients = Object.keys(map).map(function (k) { return map[k]; }).reverse();
         saveData();
@@ -1530,17 +1597,11 @@
         navigator.serviceWorker.register('./sw.js').catch(function (err) { console.log('SW register failed:', err); });
       }
 
-      setInterval(function () {
-        if (!document.hidden && !isUploading && isConfigured() && syncState !== 'syncing') {
-          syncFromGoogleSheet(false);
-        }
-      }, 30000);
-
-      document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && !isUploading && isConfigured() && syncState !== 'syncing') {
-          syncFromGoogleSheet(false);
-        }
-      });
+      var autoSync = function (minGap) {
+        if (!document.hidden && !isUploading && isConfigured() && syncState !== 'syncing' && Date.now() - lastSync >= minGap) syncFromGoogleSheet(false);
+      };
+      setInterval(function () { autoSync(outbox.length ? 0 : 300000); }, 60000);
+      document.addEventListener('visibilitychange', function () { autoSync(60000); });
     });
   </script>
 </body>
